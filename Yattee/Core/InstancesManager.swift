@@ -282,6 +282,19 @@ final class InstancesManager {
         }
     }
 
+    /// Yattee Y: the server in use just failed to play something. Switch to another enabled
+    /// Yattee Server (and hold that choice for a while). False when there is no other.
+    @discardableResult
+    func switchAwayFromCurrentYatteeServer() -> Bool {
+        let enabled = enabledYatteeServerInstances
+        guard enabled.count > 1, let current = enabled.first,
+              let next = enabled.first(where: { $0.id != current.id }) else { return false }
+        LoggingService.shared.info("Yattee Server \(current.displayName) failed to play; using \(next.displayName)", category: .general)
+        preferredYatteeServerID = next.id
+        lastServerProbe = Date()
+        return true
+    }
+
     /// Re-checks every minute while the app runs (and on returning to the foreground).
     func startServerProbing() {
         guard serverProbeLoop == nil else { return }

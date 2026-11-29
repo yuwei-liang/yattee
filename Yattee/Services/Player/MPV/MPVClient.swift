@@ -546,6 +546,11 @@ final class MPVClient: @unchecked Sendable {
         setOptionSync("ao", "avfoundation,audiounit")
         #endif
 
+        // Yattee Y: streams come resolved from the server; there is no youtube-dl on the
+        // device. Without this a failed load ends in "ytdl_hook… youtube-dl failed: not
+        // found", hiding the real reason (e.g. HTTP 403/500 from the server).
+        setOptionSync("ytdl", "no")
+
         // Cache settings for network streams
         setOptionSync("cache", "yes")
         #if os(tvOS)

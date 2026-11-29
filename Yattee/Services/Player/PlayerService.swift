@@ -171,6 +171,8 @@ final class PlayerService {
 
     /// Counter for stream refresh attempts to prevent infinite refresh loops.
     private var streamRefreshAttempts = 0
+    /// Yattee Y: the video already retried on another Yattee Server after a failed load.
+    private var serverFailoverVideoID: VideoID?
     private let maxStreamRefreshAttempts = 2
 
     /// Tracks if playback was interrupted by system (phone call, alarm, etc.)
@@ -632,6 +634,17 @@ final class PlayerService {
             guard loadingVideoID == video.id else {
                 LoggingService.shared.logPlayer("Ignoring stale playback error for \(video.id.id) — user switched videos")
                 sleepPreventionService.allowSleep()
+                return
+            }
+
+            // Yattee Y: an online video failed to load from the Yattee Server in use (asleep,
+            // broken relay, upstream 403). If another server is enabled, try it once.
+            if stream?.url.isFileURL != true, serverFailoverVideoID != video.id,
+               case .global = video.id.source,
+               instancesManager?.switchAwayFromCurrentYatteeServer() == true {
+                serverFailoverVideoID = video.id
+                LoggingService.shared.logPlayer("Retrying \(video.id.id) on another Yattee Server", details: error.localizedDescription)
+                await play(video: video, startTime: startTime, forceStartTime: forceStartTime)
                 return
             }
 
