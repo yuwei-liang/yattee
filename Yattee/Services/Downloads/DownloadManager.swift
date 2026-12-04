@@ -144,6 +144,9 @@ final class DownloadManager: NSObject {
     private func resumeInterruptedDownloads() {
         // Resume any downloads that were in progress when app was terminated
         Task {
+            #if os(macOS)
+            await mergeInternalDownloadsIntoExternalIfNeeded()
+            #endif
             for download in activeDownloads where download.status == .downloading {
                 await refreshURLsIfStartingOver(download.id)
                 await startDownload(for: download.id)
@@ -1175,6 +1178,17 @@ final class DownloadManager: NSObject {
 
     /// Returns the downloads directory URL (cached for performance).
     func downloadsDirectory() -> URL {
+        #if os(macOS)
+        // Yattee Y: downloads on an external drive when one is chosen and plugged in.
+        if let external = Self.externalDownloadsFolder() {
+            return external
+        }
+        #endif
+        return internalDownloadsDirectory()
+    }
+
+    /// The app's own downloads folder (in its Documents).
+    func internalDownloadsDirectory() -> URL {
         if let cached = Self._cachedDownloadsDirectory {
             return cached
         }
@@ -1193,6 +1207,85 @@ final class DownloadManager: NSObject {
         Self._cachedDownloadsDirectory = downloadsURL
         return downloadsURL
     }
+
+    #if os(macOS)
+    // MARK: - Yattee Y: downloads on an external drive
+
+    static let customFolderKey = "downloads.customFolder"
+
+    /// The folder chosen for downloads (e.g. on big_boy), or nil for the app's own folder.
+    static var customDownloadsFolderPath: String? {
+        UserDefaults.standard.string(forKey: customFolderKey)
+    }
+
+    /// The chosen folder if it is there right now (the drive may be unplugged).
+    static func externalDownloadsFolder() -> URL? {
+        guard let path = customDownloadsFolderPath else { return nil }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            return nil
+        }
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    /// True when a folder is chosen but its drive isn't plugged in.
+    var isCustomDownloadsFolderMissing: Bool {
+        Self.customDownloadsFolderPath != nil && Self.externalDownloadsFolder() == nil
+    }
+
+    enum FolderChangeError: LocalizedError {
+        case downloadsRunning
+        var errorDescription: String? { "先暂停或等正在进行的下载完成，再换位置。" }
+    }
+
+    /// Moves every downloaded file from the current folder to `newPath` (nil = the app's own
+    /// folder) and switches to it. Files already in the destination are kept.
+    func changeDownloadsFolder(to newPath: String?) async throws -> Int {
+        guard !activeDownloads.contains(where: { $0.status == .downloading }) else {
+            throw FolderChangeError.downloadsRunning
+        }
+        let from = downloadsDirectory()
+        let to = newPath.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? internalDownloadsDirectory()
+        let moved = try await Self.moveContents(of: from, to: to)
+        if let newPath {
+            UserDefaults.standard.set(newPath, forKey: Self.customFolderKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Self.customFolderKey)
+        }
+        await calculateStorageUsed()
+        LoggingService.shared.logDownload("[Downloads] Folder changed", details: "\(from.path) → \(to.path), moved \(moved)")
+        return moved
+    }
+
+    /// Files downloaded into the app's own folder while the drive was unplugged move to the
+    /// drive the next time it is there.
+    func mergeInternalDownloadsIntoExternalIfNeeded() async {
+        guard let external = Self.externalDownloadsFolder() else { return }
+        let internalDir = internalDownloadsDirectory()
+        guard internalDir.standardizedFileURL != external.standardizedFileURL,
+              let items = try? fileManager.contentsOfDirectory(atPath: internalDir.path), !items.isEmpty else { return }
+        let moved = (try? await Self.moveContents(of: internalDir, to: external)) ?? 0
+        if moved > 0 {
+            LoggingService.shared.logDownload("[Downloads] Moved \(moved) items onto the external drive")
+        }
+    }
+
+    private nonisolated static func moveContents(of from: URL, to: URL) async throws -> Int {
+        try await Task.detached(priority: .utility) {
+            let fm = FileManager.default
+            try fm.createDirectory(at: to, withIntermediateDirectories: true)
+            guard from.standardizedFileURL != to.standardizedFileURL else { return 0 }
+            var moved = 0
+            for name in try fm.contentsOfDirectory(atPath: from.path) {
+                let destination = to.appendingPathComponent(name)
+                guard !fm.fileExists(atPath: destination.path) else { continue }
+                try fm.moveItem(at: from.appendingPathComponent(name), to: destination)
+                moved += 1
+            }
+            return moved
+        }.value
+    }
+    #endif
 
     private static let backupExclusionMigrationKey = "downloadsBackupExclusionMigrated"
 

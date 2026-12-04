@@ -6,6 +6,9 @@
 //
 
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 #if !os(tvOS)
 struct DownloadSettingsView: View {
@@ -16,6 +19,9 @@ struct DownloadSettingsView: View {
             if let downloadSettings = appEnvironment?.downloadSettings,
                let downloadManager = appEnvironment?.downloadManager {
                 StorageSection(downloadManager: downloadManager)
+                #if os(macOS)
+                DownloadLocationSection(downloadManager: downloadManager)
+                #endif
                 QualitySection(downloadSettings: downloadSettings)
                 ConcurrencySection(downloadSettings: downloadSettings)
                 #if os(iOS)
@@ -73,6 +79,83 @@ private struct StorageSection: View {
         }
     }
 }
+
+#if os(macOS)
+// MARK: - Download Location (Yattee Y)
+
+/// Where downloads live on the Mac: the app's own folder or one the viewer picks, such as a
+/// folder on an external drive. Switching moves the files already downloaded.
+private struct DownloadLocationSection: View {
+    let downloadManager: DownloadManager
+
+    @State private var customPath = DownloadManager.customDownloadsFolderPath
+    @State private var isMoving = false
+    @State private var message: String?
+
+    var body: some View {
+        SettingsFormSection {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Label("下载位置", systemImage: customPath == nil ? "internaldrive" : "externaldrive")
+                    Spacer()
+                    Text(customPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "Mac 内置（app 自己的文件夹）")
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                if customPath != nil, downloadManager.isCustomDownloadsFolderMissing {
+                    Label("这个盘现在没插上：新下载先存到 Mac 内置，插上后会自动挪过去；盘上的视频这时看不了。",
+                          systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+                HStack(spacing: 10) {
+                    Button("选择文件夹…", action: chooseFolder)
+                    if customPath != nil {
+                        Button("改回 Mac 内置") { Task { await move(to: nil) } }
+                    }
+                    if isMoving {
+                        ProgressView().controlSize(.small)
+                        Text("正在挪已下载的视频…").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(isMoving)
+                if let message {
+                    Text(message).font(.caption).foregroundStyle(.secondary)
+                }
+                Text("换位置时，已经下好的视频会一起挪过去（在外置盘上可能要几分钟）。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "存到这里"
+        panel.message = "选一个文件夹放下载的视频，比如外置硬盘上的一个文件夹"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await move(to: url.path) }
+    }
+
+    private func move(to path: String?) async {
+        isMoving = true
+        message = nil
+        defer { isMoving = false }
+        do {
+            let moved = try await downloadManager.changeDownloadsFolder(to: path)
+            customPath = path
+            message = moved > 0 ? "挪好了 \(moved) 个文件。" : "好了，之后的下载存在这里。"
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+}
+#endif
 
 // MARK: - Quality Section
 
