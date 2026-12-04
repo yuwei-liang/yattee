@@ -303,10 +303,24 @@ final class DownloadManager: NSObject {
             captions = result.captions
             storyboards = []
         } else {
-            let result = try await contentService.videoWithProxyStreamsAndCaptionsAndStoryboards(
-                id: video.id.videoID,
-                instance: instance
-            )
+            let result: (video: Video, streams: [Stream], captions: [Caption], storyboards: [Storyboard])
+            do {
+                result = try await contentService.videoWithProxyStreamsAndCaptionsAndStoryboards(
+                    id: video.id.videoID,
+                    instance: instance
+                )
+            } catch {
+                // Yattee Y: this server couldn't get the video (e.g. YouTube's bot check on
+                // its network); another enabled Yattee Server may.
+                guard let other = instancesManager?.enabledYatteeServerInstances.first(where: { $0.id != instance.id }) else {
+                    throw error
+                }
+                LoggingService.shared.logDownload("[Downloads] \(instance.displayName) failed; trying \(other.displayName)", details: error.localizedDescription)
+                result = try await contentService.videoWithProxyStreamsAndCaptionsAndStoryboards(
+                    id: video.id.videoID,
+                    instance: other
+                )
+            }
             fetchedVideo = result.video
             streams = result.streams
             captions = result.captions
