@@ -66,6 +66,8 @@ final class DownloadManager: NSObject {
     /// Yattee Y: videos whose download was just asked for and whose streams are still being
     /// fetched (a few seconds), so buttons can react at once instead of looking dead.
     var preparingVideoIDs: Set<VideoID> = []
+    /// Yattee Y: downloads moved to another server after failing; don't move them back on start.
+    var retryingOnOtherServer: Set<UUID> = []
     /// Yattee Y: where a retry fetches fresh stream URLs (the server in use now).
     weak var instancesManager: InstancesManager?
     var contentService: ContentService?
@@ -389,10 +391,15 @@ final class DownloadManager: NSObject {
     /// retry doesn't keep hammering an expired URL or a server that is far away or asleep
     /// (e.g. queued via the home NAS, now travelling with a closer server). Nil when the
     /// same stream can't be found; the retry then uses the old URLs.
-    func freshStreamURLs(for download: Download) async -> (video: URL, audio: URL?)? {
+    func freshStreamURLs(for download: Download, preferOtherServer: Bool = false) async -> (video: URL, audio: URL?)? {
+        // Yattee Y: after a failure on one server, ask another enabled one (e.g. the home NAS
+        // when the travelling server's network gets 403s from YouTube for this video).
+        let other = preferOtherServer
+            ? instancesManager?.enabledYatteeServerInstances.first(where: { $0.url.host != download.streamURL.host })
+            : nil
         guard case .global(_) = download.videoID.source,
               let instancesManager, let contentService,
-              let instance = instancesManager.instance(for: download.videoID.source),
+              let instance = other ?? instancesManager.instance(for: download.videoID.source),
               let result = try? await contentService.videoWithProxyStreamsAndCaptionsAndStoryboards(
                 id: download.videoID.videoID, instance: instance
               ) else { return nil }
@@ -415,9 +422,22 @@ final class DownloadManager: NSObject {
 
     /// Yattee Y: when a download's video file has to start from scratch (no resume data),
     /// swap in fresh URLs from the Yattee Server in use now.
-    func refreshURLsIfStartingOver(_ downloadID: UUID) async {
+    func refreshURLsIfStartingOver(_ downloadID: UUID, afterFailure: Bool = false) async {
         guard let download = activeDownloads.first(where: { $0.id == downloadID }),
               download.videoProgress < 1 else { return }
+        // Retrying a failed download: try it from another server.
+        if afterFailure, let fresh = await freshStreamURLs(for: download, preferOtherServer: true),
+           let index = activeDownloads.firstIndex(where: { $0.id == downloadID }) {
+            activeDownloads[index].streamURL = fresh.video
+            activeDownloads[index].resumeData = nil
+            if fresh.audio != nil, activeDownloads[index].audioProgress < 1 {
+                activeDownloads[index].audioStreamURL = fresh.audio
+                activeDownloads[index].audioResumeData = nil
+            }
+            retryingOnOtherServer.insert(downloadID)
+            LoggingService.shared.logDownload("[Downloads] Retrying from another server", details: fresh.video.host ?? "?")
+            return
+        }
         // Its URLs point at a different server than the one in use now (e.g. queued while
         // the nearby one was asleep): starting over there beats resuming over the slow one.
         let current = instancesManager?.enabledYatteeServerInstances.first?.url.host
@@ -866,11 +886,13 @@ final class DownloadManager: NSObject {
             return
         }
 
+        let wasFailed = activeDownloads[index].status == .failed
         activeDownloads[index].status = .queued
         activeDownloads[index].error = nil
         activeDownloads[index].retryCount = 0  // Reset retry count on manual resume
-        // Yattee Y: nothing to resume from? Start over with URLs from the server in use now.
-        await refreshURLsIfStartingOver(download.id)
+        // Yattee Y: nothing to resume from? Start over with URLs from the server in use now —
+        // or, when retrying a failed one, from another server.
+        await refreshURLsIfStartingOver(download.id, afterFailure: wasFailed)
         saveDownloads()
 
         LoggingService.shared.logDownload("Resumed: \(download.videoID.id)")

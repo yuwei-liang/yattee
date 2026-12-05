@@ -40,7 +40,7 @@ extension DownloadManager {
         // Yattee Y: queued while another server was in use (the nearby one asleep)? Fetch
         // its URLs from the server in use now before starting.
         if let current = instancesManager?.enabledYatteeServerInstances.first?.url.host,
-           videoTasks[downloadID] == nil,
+           videoTasks[downloadID] == nil, !retryingOnOtherServer.contains(downloadID),
            let queued = activeDownloads.first(where: { $0.id == downloadID }),
            queued.streamURL.host != current {
             await refreshURLsIfStartingOver(downloadID)
@@ -884,7 +884,11 @@ extension DownloadManager {
                 let hasResume = phase == .video ? currentDownload.resumeData != nil
                     : phase == .audio ? currentDownload.audioResumeData != nil : true
                 if !hasResume, phase == .video || phase == .audio,
-                   let fresh = await freshStreamURLs(for: currentDownload),
+                   let fresh = await freshStreamURLs(
+                       for: currentDownload,
+                       // From the second retry on, try another server.
+                       preferOtherServer: activeDownloads[currentIndex].retryCount >= 2
+                   ),
                    let index = activeDownloads.firstIndex(where: { $0.id == downloadID }) {
                     activeDownloads[index].streamURL = fresh.video
                     if fresh.audio != nil { activeDownloads[index].audioStreamURL = fresh.audio }
