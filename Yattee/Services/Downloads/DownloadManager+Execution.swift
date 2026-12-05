@@ -66,6 +66,18 @@ extension DownloadManager {
             LoggingService.shared.logDownload("[Downloads] Audio marked done without a file; fetching again")
         }
 
+        // Yattee Y: the file is already in the downloads folder (e.g. on the external drive)?
+        if activeDownloads[index].videoProgress < 1, activeDownloads[index].quality != "audio",
+           let existing = existingLocalVideoFile(for: activeDownloads[index].videoID.videoID) {
+            activeDownloads[index].localVideoPath = existing.name
+            activeDownloads[index].videoProgress = 1
+            activeDownloads[index].videoTotalBytes = existing.size
+            activeDownloads[index].videoDownloadedBytes = existing.size
+            activeDownloads[index].audioStreamURL = nil
+            activeDownloads[index].resumeData = nil
+            LoggingService.shared.logDownload("[Downloads] Using existing file", details: existing.name)
+        }
+
         let download = activeDownloads[index]
 
         LoggingService.shared.logDownload(

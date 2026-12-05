@@ -193,6 +193,16 @@ struct DownloadsView: View {
 
     // MARK: - Sort and Group Menu
 
+    private func scanFolder() async {
+        guard let appEnvironment else { return }
+        let found = await appEnvironment.downloadManager.scanDownloadsFolder()
+        appEnvironment.toastManager.show(
+            category: .success,
+            title: found > 0 ? "找到 \(found) 个视频" : "没有新的视频",
+            subtitle: found > 0 ? "已加入下载列表，用的是文件夹里现成的文件" : "文件名里要带视频 ID，比如「标题 [视频ID].mp4」",
+            icon: "arrow.triangle.2.circlepath", iconColor: .blue)
+    }
+
     private func sendLogs() async {
         guard let appEnvironment,
               let server = appEnvironment.instancesManager.enabledYatteeServerInstances.first else { return }
@@ -253,6 +263,15 @@ struct DownloadsView: View {
                     set: { settings.groupByChannel = $0 }
                 )) {
                     Label(String(localized: "downloads.groupByChannel"), systemImage: "person.2")
+                }
+            }
+
+            // Yattee Y: pick up video files put into the downloads folder some other way.
+            Section {
+                Button {
+                    Task { await scanFolder() }
+                } label: {
+                    Label("扫描下载文件夹", systemImage: "arrow.triangle.2.circlepath")
                 }
             }
 

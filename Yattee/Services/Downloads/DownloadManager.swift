@@ -454,6 +454,73 @@ final class DownloadManager: NSObject {
         LoggingService.shared.logDownload("[Downloads] Fresh URLs", details: fresh.video.host ?? "?")
     }
 
+    /// Yattee Y: a finished video file for this ID already in the downloads folder — named
+    /// "\(id)_…" (ours) or "… [\(id)].ext" (yt-dlp's usual pattern) — if any.
+    func existingLocalVideoFile(for videoID: String) -> (name: String, size: Int64)? {
+        let directory = downloadsDirectory()
+        guard let names = try? fileManager.contentsOfDirectory(atPath: directory.path) else { return nil }
+        let videoExtensions: Set<String> = ["mp4", "m4v", "mov", "mkv", "webm"]
+        for name in names where name.hasPrefix("\(videoID)_") || name.contains("[\(videoID)]") {
+            guard videoExtensions.contains((name as NSString).pathExtension.lowercased()),
+                  let size = (try? fileManager.attributesOfItem(atPath: directory.appendingPathComponent(name).path))?[.size] as? Int64,
+                  size > 1_000_000 else { continue }
+            let inUse = (activeDownloads + completedDownloads).contains { $0.localVideoPath == name }
+            if !inUse { return (name, size) }
+        }
+        return nil
+    }
+
+    /// Yattee Y: 「扫描下载文件夹」. Finds video files in the downloads folder that no download
+    /// tracks yet and whose name carries a YouTube ID ("… [id].mp4" or "id_….mp4"), and adds
+    /// each as a download that uses the file (only details and thumbnails are fetched).
+    /// Returns how many were found.
+    func scanDownloadsFolder() async -> Int {
+        guard let contentService, let instancesManager,
+              let names = try? fileManager.contentsOfDirectory(atPath: downloadsDirectory().path) else { return 0 }
+        let tracked = Set((activeDownloads + completedDownloads).compactMap(\.localVideoPath))
+        let videoExtensions: Set<String> = ["mp4", "m4v", "mov", "mkv", "webm"]
+        let bracketed = try? NSRegularExpression(pattern: "\\[([A-Za-z0-9_-]{11})\\]")
+        var ids: [String] = []
+        for name in names where !tracked.contains(name)
+            && videoExtensions.contains((name as NSString).pathExtension.lowercased()) {
+            let range = NSRange(name.startIndex..., in: name)
+            if let match = bracketed?.firstMatch(in: name, range: range),
+               let idRange = Range(match.range(at: 1), in: name) {
+                ids.append(String(name[idRange]))
+            } else if name.count > 12, name[name.index(name.startIndex, offsetBy: 11)] == "_" {
+                ids.append(String(name.prefix(11)))
+            }
+        }
+        let known = Set((activeDownloads + completedDownloads).map(\.videoID.videoID))
+        let newIDs = Array(Set(ids).subtracting(known))
+        let settings = downloadSettings
+        for id in newIDs {
+            let videoID = VideoID(source: .global(provider: ContentSource.youtubeProvider), videoID: id)
+            guard let instance = instancesManager.instance(for: videoID.source) else { break }
+            let stub = Video(
+                id: videoID, title: id, description: nil, author: Author(id: "", name: ""),
+                duration: 0, publishedAt: nil, publishedText: nil, viewCount: nil, likeCount: nil,
+                thumbnails: [], isLive: false, isUpcoming: false, scheduledStartTime: nil
+            )
+            do {
+                try await autoEnqueue(
+                    stub,
+                    preferredQuality: settings?.preferredDownloadQuality == .ask ? .best : (settings?.preferredDownloadQuality ?? .best),
+                    preferredAudioLanguage: nil,
+                    preferredSubtitlesLanguage: nil,
+                    includeSubtitles: false,
+                    contentService: contentService,
+                    instance: instance,
+                    suppressStartToast: true
+                )
+            } catch {
+                LoggingService.shared.logDownloadError("[Downloads] Scan: couldn't add \(id)", error: error)
+            }
+        }
+        LoggingService.shared.logDownload("[Downloads] Scan found \(newIDs.count) new files")
+        return newIDs.count
+    }
+
     /// Yattee Y: download only the sound (for listening on the road; about a tenth of the space).
     /// Prefers an m4a (AAC) track in the preferred language.
     func autoEnqueueAudioOnly(
@@ -790,7 +857,7 @@ final class DownloadManager: NSObject {
             throw DownloadError.alreadyDownloaded
         }
 
-        let download = Download(
+        var download = Download(
             video: video,
             quality: quality,
             formatID: formatID,
@@ -808,6 +875,17 @@ final class DownloadManager: NSObject {
             videoBitrate: videoBitrate,
             audioBitrate: audioBitrate
         )
+
+        // Yattee Y: already in the downloads folder (e.g. fetched another way onto the external
+        // drive, named "… [videoID].mp4")? Use that file instead of downloading it again.
+        if quality != "audio", let existing = existingLocalVideoFile(for: video.id.videoID) {
+            download.localVideoPath = existing.name
+            download.videoProgress = 1
+            download.videoTotalBytes = existing.size
+            download.videoDownloadedBytes = existing.size
+            download.audioStreamURL = nil  // a finished file has its sound
+            LoggingService.shared.logDownload("[Downloads] Using existing file", details: existing.name)
+        }
 
         activeDownloads.append(download)
         downloadingVideoIDs.insert(download.videoID)
