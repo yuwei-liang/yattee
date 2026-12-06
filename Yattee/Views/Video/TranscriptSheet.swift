@@ -24,6 +24,9 @@ struct TranscriptSheet: View {
     @State private var isLoading = true
     @State private var errorText: String?
     @State private var copiedNote: String?
+    /// No captions: the speech-to-text transcript on the server (made by the home GPU box).
+    @State private var speech: TranscriptStatus?
+    @State private var noCaptions = false
 
     var body: some View {
         NavigationStack {
@@ -80,6 +83,9 @@ struct TranscriptSheet: View {
                 } else if let selected {
                     Text("·")
                     Text(Self.label(for: selected))
+                } else if speech?.status == "done" {
+                    Text("·")
+                    Text("语音识别（可能有错字）")
                 }
             }
             .font(.caption)
@@ -120,6 +126,8 @@ struct TranscriptSheet: View {
                 Text("正在取字幕…").font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if noCaptions, speech?.status != "done" {
+            speechPanel
         } else if let errorText {
             ContentUnavailableView("没有文字稿", systemImage: "text.badge.xmark", description: Text(errorText))
         } else {
@@ -131,6 +139,84 @@ struct TranscriptSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    // MARK: - Speech to text
+
+    @ViewBuilder
+    private var speechPanel: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "waveform.badge.mic")
+                .font(.system(size: 40))
+                .foregroundStyle(.secondary)
+            Text("这个视频没有字幕")
+                .font(.headline)
+            switch speech?.status {
+            case "queued", "working":
+                ProgressView()
+                Text(speech?.status == "working"
+                     ? "家里的 Alienware 正在听写，几分钟后出来…"
+                     : "已排队\(speech?.position.map { "（第 \($0) 个）" } ?? "")，家里的 Alienware 会依次听写…")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Text("可以先关掉，好了以后所有设备打开都能看到。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            default:
+                if speech?.status == "failed" {
+                    Text("上次没成功：\(speech?.error ?? "")")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .multilineTextAlignment(.center)
+                }
+                Text("可以用语音识别生成文字稿：家里的 Alienware 来听写，几分钟后出来，存在家里的服务器上，所有设备都能看。")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Button {
+                    Task { await requestSpeech() }
+                } label: {
+                    Label("用语音识别生成", systemImage: "waveform")
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var transcriptServer: Instance? {
+        appEnvironment?.instancesManager.enabledYatteeServerInstances.first
+    }
+
+    private func loadSpeech() async {
+        guard let appEnvironment, let server = transcriptServer else {
+            fail("没有可用的 Yattee 服务器。")
+            return
+        }
+        noCaptions = true
+        isLoading = false
+        while !Task.isCancelled {
+            guard let status = try? await appEnvironment.contentService.transcript(videoID: video.id.videoID, instance: server) else {
+                fail("连不上服务器，取不到文字稿。")
+                return
+            }
+            speech = status
+            if status.status == "done", let done = status.text {
+                text = done
+                return
+            }
+            guard status.status == "queued" || status.status == "working" else { return }
+            try? await Task.sleep(for: .seconds(6))
+        }
+    }
+
+    private func requestSpeech() async {
+        guard let appEnvironment, let server = transcriptServer else { return }
+        speech = try? await appEnvironment.contentService.requestTranscript(
+            videoID: video.id.videoID, title: video.title, instance: server)
+        await loadSpeech()
     }
 
     // MARK: - Copy
@@ -174,7 +260,7 @@ struct TranscriptSheet: View {
             let list = try await appEnvironment.contentService.captions(videoID: video.id.videoID, instance: instance)
             captions = Self.ordered(list, preferred: appEnvironment.settingsManager.preferredSubtitlesLanguage)
             guard let first = captions.first else {
-                fail("这个视频没有字幕，也没有自动生成的字幕。")
+                await loadSpeech()
                 return
             }
             selected = first

@@ -43,6 +43,21 @@ struct WatchReport: Encodable, Sendable {
     let followUp: String?
 }
 
+/// Yattee Y: a speech-to-text transcript kept on the server (for videos without captions).
+struct TranscriptStatus: Decodable, Sendable {
+    /// none / queued / working / done / failed
+    let status: String
+    let text: String?
+    let model: String?
+    let language: String?
+    let error: String?
+    let position: Int?
+}
+
+private struct TranscriptRequestBody: Encodable, Sendable {
+    let title: String
+}
+
 private struct DiagnosticsBody: Encodable, Sendable {
     let device: String
     let version: String
@@ -74,6 +89,16 @@ extension YatteeServerAPI {
         let endpoint = GenericEndpoint(path: "/api/v1/recommended/rebuild", method: .post, timeout: 300)
         let response: RecommendationRebuildResponse = try await httpClient.fetch(endpoint, baseURL: instance.url)
         return response.results
+    }
+
+    func transcript(videoID: String, instance: Instance) async throws -> TranscriptStatus {
+        try await httpClient.fetch(GenericEndpoint.get("/api/v1/transcripts/\(videoID)"), baseURL: instance.url)
+    }
+
+    func requestTranscript(videoID: String, title: String, instance: Instance) async throws -> TranscriptStatus {
+        try await httpClient.fetch(
+            GenericEndpoint.post("/api/v1/transcripts/\(videoID)", body: TranscriptRequestBody(title: title)),
+            baseURL: instance.url)
     }
 
     /// Yattee Y: posts the in-app log to the server (data/diagnostics/) for debugging.
@@ -238,5 +263,13 @@ extension ContentService {
 
     func uploadDiagnostics(logs: String, device: String, version: String, instance: Instance) async throws {
         try await yatteeServerAPI(for: instance).uploadDiagnostics(logs: logs, device: device, version: version, instance: instance)
+    }
+
+    func transcript(videoID: String, instance: Instance) async throws -> TranscriptStatus {
+        try await yatteeServerAPI(for: instance).transcript(videoID: videoID, instance: instance)
+    }
+
+    func requestTranscript(videoID: String, title: String, instance: Instance) async throws -> TranscriptStatus {
+        try await yatteeServerAPI(for: instance).requestTranscript(videoID: videoID, title: title, instance: instance)
     }
 }

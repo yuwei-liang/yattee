@@ -794,6 +794,10 @@ extension DownloadManager {
         if download.localThumbnailPath != nil { details += ", Thumbnail: \(download.localThumbnailPath!)" }
         LoggingService.shared.logDownload("Completed: \(download.videoID.id)", details: details)
 
+        // Yattee Y: no captions on YouTube? Have the home GPU box transcribe it in the background,
+        // so 文字稿 is ready when it's watched offline.
+        requestTranscriptIfNoCaptions(for: download)
+
         // Only show individual toast for non-batch downloads
         if !wasBatchDownload {
             if download.warnings.isEmpty {
@@ -1003,6 +1007,27 @@ extension DownloadManager {
             case .storyboard, .thumbnail, .complete:
                 // Already handled gracefully elsewhere
                 break
+            }
+        }
+    }
+}
+
+
+extension DownloadManager {
+    /// Yattee Y: after a download completes, queue a speech-to-text transcript on the Yattee
+    /// Server when the video has no captions (best effort; nothing happens if it fails).
+    func requestTranscriptIfNoCaptions(for download: Download) {
+        guard case .global = download.videoID.source,
+              let instancesManager, let contentService,
+              let server = instancesManager.enabledYatteeServerInstances.first else { return }
+        let videoID = download.videoID.videoID
+        let title = download.title
+        Task {
+            if let captions = try? await contentService.captions(videoID: videoID, instance: server), !captions.isEmpty {
+                return
+            }
+            if let status = try? await contentService.requestTranscript(videoID: videoID, title: title, instance: server) {
+                LoggingService.shared.logDownload("[Downloads] Transcript requested", details: "\(videoID): \(status.status)")
             }
         }
     }
