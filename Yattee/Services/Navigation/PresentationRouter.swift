@@ -34,6 +34,8 @@ enum AppSheet: Identifiable {
     /// Download quality picker. Streams and captions already loaded by the
     /// caller (the player) skip the sheet's own fetch.
     case downloadOptions(Video, streams: [Stream] = [], captions: [Caption] = [], dislikeCount: Int? = nil)
+    /// Yattee Y: the video's captions as plain text, to read or copy (e.g. into an AI chat).
+    case transcript(Video)
     #endif
 
     var id: String {
@@ -55,6 +57,8 @@ enum AppSheet: Identifiable {
         #if !os(tvOS)
         case .downloadOptions(let video, _, _, _):
             return "downloadOptions-\(video.id.id)"
+        case .transcript(let video):
+            return "transcript-\(video.id.id)"
         #endif
         }
     }
@@ -206,6 +210,8 @@ private struct AppSheetHost: ViewModifier {
             #if !os(tvOS)
             case .downloadOptions(let video, let streams, let captions, let dislikeCount):
                 DownloadQualitySheet(video: video, streams: streams, captions: captions, dislikeCount: dislikeCount)
+            case .transcript(let video):
+                TranscriptSheet(video: video)
             #endif
             }
         }

@@ -261,6 +261,17 @@ struct VideoContextMenuContent: View {
         }
         #endif
 
+        #if !os(tvOS)
+        // Yattee Y: read or copy the captions as text (e.g. to ask an AI about the video).
+        if case .global = video.id.source {
+            Button {
+                presentAppSheet(.transcript(video))
+            } label: {
+                Label("文字稿", systemImage: "text.quote")
+            }
+        }
+        #endif
+
         // Share
         #if !os(tvOS)
         ShareLink(item: appEnvironment?.shareURL(for: video) ?? video.shareURL) {
