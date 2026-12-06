@@ -66,9 +66,11 @@ struct TranscriptSheet: View {
                 .font(.headline)
                 .lineLimit(2)
             HStack(spacing: 6) {
-                Text(video.author.name)
+                if !video.author.name.isEmpty {
+                    Text(video.author.name)
+                }
                 if video.duration > 0 {
-                    Text("·")
+                    if !video.author.name.isEmpty { Text("·") }
                     Text(Self.durationText(video.duration))
                 }
                 if noCaptions, speech?.status == "done" {

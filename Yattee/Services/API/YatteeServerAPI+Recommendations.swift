@@ -54,6 +54,24 @@ struct TranscriptStatus: Decodable, Sendable {
     let position: Int?
 }
 
+/// Yattee Y: one entry of the server's transcript queue (the 文字稿 list).
+struct TranscriptJob: Decodable, Identifiable, Sendable {
+    let id: String
+    let title: String
+    /// queued / working / done / failed
+    let state: String
+    let requestedAt: Double
+    let updatedAt: Double
+    let startedAt: Double?
+    let worker: String?
+    let error: String?
+    let model: String?
+    let position: Int?
+    let chars: Int?
+
+    var isActive: Bool { state == "queued" || state == "working" }
+}
+
 private struct TranscriptRequestBody: Encodable, Sendable {
     let title: String
 }
@@ -93,6 +111,10 @@ extension YatteeServerAPI {
 
     func transcript(videoID: String, instance: Instance) async throws -> TranscriptStatus {
         try await httpClient.fetch(GenericEndpoint.get("/api/v1/transcripts/\(videoID)"), baseURL: instance.url)
+    }
+
+    func transcriptJobs(instance: Instance) async throws -> [TranscriptJob] {
+        try await httpClient.fetch(GenericEndpoint.get("/api/v1/transcripts"), baseURL: instance.url)
     }
 
     func requestTranscript(videoID: String, title: String, instance: Instance) async throws -> TranscriptStatus {
@@ -267,6 +289,10 @@ extension ContentService {
 
     func transcript(videoID: String, instance: Instance) async throws -> TranscriptStatus {
         try await yatteeServerAPI(for: instance).transcript(videoID: videoID, instance: instance)
+    }
+
+    func transcriptJobs(instance: Instance) async throws -> [TranscriptJob] {
+        try await yatteeServerAPI(for: instance).transcriptJobs(instance: instance)
     }
 
     func requestTranscript(videoID: String, title: String, instance: Instance) async throws -> TranscriptStatus {

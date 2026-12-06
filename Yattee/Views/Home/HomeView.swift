@@ -44,6 +44,8 @@ struct HomeView: View {
     @State private var showingUnspinReports = false   // Yattee Y
     @State private var feedRefreshToken = 0   // Yattee Y: pull-to-refresh reloads the feed
     @State private var unspinActiveCount = 0          // Yattee Y
+    @State private var showingTranscripts = false     // Yattee Y: 文字稿 list
+    @State private var transcriptActiveCount = 0      // Yattee Y
     #endif
     @State private var channelsCount: Int = 0
     @State private var discoveredDevicesCount: Int = 0
@@ -514,6 +516,9 @@ struct HomeView: View {
             HomeChip(id: "unspin", title: "unspin", systemImage: "scope", count: unspinActiveCount) {
                 showingUnspinReports = true
             },
+            HomeChip(id: "transcripts", title: "文字稿", systemImage: "text.quote", count: transcriptActiveCount) {
+                showingTranscripts = true
+            },
             HomeChip(id: "downloads", title: "下载", systemImage: "arrow.down.circle") {
                 appEnvironment?.navigationCoordinator.navigate(to: .downloads)
             },
@@ -537,6 +542,16 @@ struct HomeView: View {
                 UnspinReportsView()
             }
             .task { await refreshUnspinCount() }
+            .sheet(isPresented: $showingTranscripts, onDismiss: { Task { await refreshTranscriptCount() } }) {
+                TranscriptJobsView()
+            }
+            .task { await refreshTranscriptCount() }
+    }
+
+    private func refreshTranscriptCount() async {
+        guard let appEnvironment, let server = appEnvironment.instancesManager.enabledYatteeServerInstances.first,
+              let jobs = try? await appEnvironment.contentService.transcriptJobs(instance: server) else { return }
+        transcriptActiveCount = jobs.filter(\.isActive).count
     }
 
     private func refreshUnspinCount() async {
