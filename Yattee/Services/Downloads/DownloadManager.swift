@@ -1312,6 +1312,11 @@ final class DownloadManager: NSObject {
     // MARK: - Yattee Y: downloads on an external drive
 
     static let customFolderKey = "downloads.customFolder"
+    /// Security-scoped bookmark for the chosen folder. The Mac app is sandboxed: access to a
+    /// folder picked in the open panel lasts only until the app quits unless it is kept as a
+    /// bookmark and resolved again at launch.
+    static let customFolderBookmarkKey = "downloads.customFolderBookmark"
+    nonisolated(unsafe) private static var accessedFolder: URL?
 
     /// The folder chosen for downloads (e.g. on big_boy), or nil for the app's own folder.
     static var customDownloadsFolderPath: String? {
@@ -1321,11 +1326,40 @@ final class DownloadManager: NSObject {
     /// The chosen folder if it is there right now (the drive may be unplugged).
     static func externalDownloadsFolder() -> URL? {
         guard let path = customDownloadsFolderPath else { return nil }
+        startAccessingCustomFolder()
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else {
             return nil
         }
         return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    /// Resolves the saved bookmark once and opens the sandbox to the folder for this run.
+    private static func startAccessingCustomFolder() {
+        guard accessedFolder == nil,
+              let data = UserDefaults.standard.data(forKey: customFolderBookmarkKey) else { return }
+        var stale = false
+        guard let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope,
+                                 relativeTo: nil, bookmarkDataIsStale: &stale) else { return }
+        guard url.startAccessingSecurityScopedResource() else { return }
+        accessedFolder = url
+        if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope,
+                                                     includingResourceValuesForKeys: nil, relativeTo: nil) {
+            UserDefaults.standard.set(fresh, forKey: customFolderBookmarkKey)
+        }
+    }
+
+    /// Saves access to a folder the viewer just picked (the open panel granted it).
+    static func rememberAccess(to url: URL) {
+        if let data = try? url.bookmarkData(options: .withSecurityScope,
+                                            includingResourceValuesForKeys: nil, relativeTo: nil) {
+            UserDefaults.standard.set(data, forKey: customFolderBookmarkKey)
+            LoggingService.shared.logDownload("[Downloads] Saved access to \(url.path)")
+        } else {
+            LoggingService.shared.logDownloadError("[Downloads] Couldn't save access to \(url.path)", error: nil)
+        }
+        accessedFolder?.stopAccessingSecurityScopedResource()
+        accessedFolder = nil
     }
 
     /// True when a folder is chosen but its drive isn't plugged in.
@@ -1349,8 +1383,10 @@ final class DownloadManager: NSObject {
         let moved = try await Self.moveContents(of: from, to: to)
         if let newPath {
             UserDefaults.standard.set(newPath, forKey: Self.customFolderKey)
+            Self.rememberAccess(to: URL(fileURLWithPath: newPath, isDirectory: true))
         } else {
             UserDefaults.standard.removeObject(forKey: Self.customFolderKey)
+            UserDefaults.standard.removeObject(forKey: Self.customFolderBookmarkKey)
         }
         await calculateStorageUsed()
         LoggingService.shared.logDownload("[Downloads] Folder changed", details: "\(from.path) → \(to.path), moved \(moved)")

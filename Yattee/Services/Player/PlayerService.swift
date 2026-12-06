@@ -653,8 +653,8 @@ final class PlayerService {
             if "\(error)".contains("Operation not permitted"), "\(error)".contains("/Volumes/") {
                 toastManager?.show(
                     category: .error,
-                    title: "没有权限读外置硬盘",
-                    subtitle: "系统设置 → 隐私与安全性 → 文件与文件夹 → Yattee，打开「可移除的宗卷」，再重开 app",
+                    title: "没有权限读这个文件夹",
+                    subtitle: "设置 → 下载 → 下载位置，点「选择文件夹…」再选一次同一个文件夹",
                     icon: "externaldrive.badge.exclamationmark",
                     iconColor: .orange,
                     autoDismissDelay: 10

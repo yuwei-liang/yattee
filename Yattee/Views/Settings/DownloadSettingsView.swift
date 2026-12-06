@@ -103,6 +103,13 @@ private struct DownloadLocationSection: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
+                if customPath != nil,
+                   UserDefaults.standard.data(forKey: DownloadManager.customFolderBookmarkKey) == nil {
+                    Label("需要再点一次「选择文件夹…」，选同一个文件夹：之前存的位置没带上访问授权，app 重启后读不到里面的视频。",
+                          systemImage: "lock.trianglebadge.exclamationmark")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
                 if customPath != nil, downloadManager.isCustomDownloadsFolderMissing {
                     Label("这个盘现在没插上：新下载先存到 Mac 内置，插上后会自动挪过去；盘上的视频这时看不了。",
                           systemImage: "exclamationmark.triangle")
