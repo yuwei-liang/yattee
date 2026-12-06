@@ -648,6 +648,20 @@ final class PlayerService {
                 return
             }
 
+            #if os(macOS)
+            // Yattee Y: a download on an external drive that macOS won't let the app read.
+            if "\(error)".contains("Operation not permitted"), "\(error)".contains("/Volumes/") {
+                toastManager?.show(
+                    category: .error,
+                    title: "没有权限读外置硬盘",
+                    subtitle: "系统设置 → 隐私与安全性 → 文件与文件夹 → Yattee，打开「可移除的宗卷」，再重开 app",
+                    icon: "externaldrive.badge.exclamationmark",
+                    iconColor: .orange,
+                    autoDismissDelay: 10
+                )
+            }
+            #endif
+
             LoggingService.shared.logPlayerError("Playback failed: \(video.id.id)", error: error)
             sleepPreventionService.allowSleep()
             state.videoDetailsState = .error
