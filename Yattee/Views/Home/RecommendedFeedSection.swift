@@ -19,6 +19,9 @@ struct RecommendedFeedSection: View {
     #endif
 
     @State private var videos: [Video] = []
+    @State private var tab: FeedTab = .picks
+    @State private var tabLists: RecommendationTabs?
+    @State private var isLoadingTabs = false
     @State private var isLoading = false
     @State private var loadError: String?
     @State private var isRebuilding = false
@@ -51,14 +54,69 @@ struct RecommendedFeedSection: View {
     }
 
     private var visibleVideos: [Video] {
-        videos.filter { dismissed[$0.id.videoID] == nil }
+        shownVideos.filter { dismissed[$0.id.videoID] == nil }
+    }
+
+    // MARK: Yattee Y tabs: 精选 / 背景音乐 / 学点东西 / 故事
+
+    enum FeedTab: String, CaseIterable, Identifiable {
+        case picks, music, learn, story
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .picks: "精选"
+            case .music: "背景音乐"
+            case .learn: "学点东西"
+            case .story: "故事"
+            }
+        }
+    }
+
+    /// The list for the chosen tab (精选 is the curated list itself).
+    private var shownVideos: [Video] {
+        switch tab {
+        case .picks: videos
+        case .music: tabLists?.music ?? []
+        case .learn: tabLists?.learn ?? []
+        case .story: tabLists?.story ?? []
+        }
+    }
+
+    private func loadTabs() async {
+        guard tabLists == nil || tab == .picks, let server, let appEnvironment else { return }
+        isLoadingTabs = true
+        defer { isLoadingTabs = false }
+        tabLists = try? await appEnvironment.contentService.recommendationTabs(instance: server)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             header
 
-            if videos.isEmpty {
+            #if !os(tvOS)
+            Picker("分类", selection: $tab) {
+                ForEach(FeedTab.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 480)
+            .onChange(of: tab) { _, newTab in
+                if newTab != .picks, tabLists == nil { Task { await loadTabs() } }
+            }
+            #endif
+
+            if tab != .picks, shownVideos.isEmpty {
+                VStack(spacing: 8) {
+                    if isLoadingTabs {
+                        ProgressView()
+                    } else {
+                        Text(tab == .music ? "暂时没找到合适的背景音乐" : "这个分类下次更新推荐后会有更多")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 120)
+            } else if videos.isEmpty {
                 placeholder
             } else {
                 if usesGrid {
@@ -66,7 +124,7 @@ struct RecommendedFeedSection: View {
                 } else {
                     cards
                 }
-                footer
+                if tab == .picks { footer }
             }
         }
         #if os(tvOS)
@@ -128,7 +186,7 @@ struct RecommendedFeedSection: View {
 
     @ViewBuilder
     private var cards: some View {
-        ForEach(Array(videos.enumerated()), id: \.element.id.videoID) { index, video in
+        ForEach(Array(shownVideos.enumerated()), id: \.element.id.videoID) { index, video in
             if let state = dismissed[video.id.videoID] {
                 dismissedCard(video: video, state: state)
             } else {
@@ -373,6 +431,8 @@ struct RecommendedFeedSection: View {
         do {
             let list = try await appEnvironment.contentService.popular(for: server)
             videos = list
+            tabLists = nil
+            if tab != .picks { await loadTabs() }
             loadedKey = key
             note = (try? await appEnvironment.contentService.recommendationNote(instance: server)) ?? ""
             wishStatus = try? await appEnvironment.contentService.feedWishes(instance: server)

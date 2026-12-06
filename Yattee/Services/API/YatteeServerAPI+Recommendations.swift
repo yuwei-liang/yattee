@@ -54,6 +54,19 @@ struct TranscriptStatus: Decodable, Sendable {
     let position: Int?
 }
 
+/// Yattee Y: the feed's tabs — 背景音乐 / 学点东西 / 故事.
+struct RecommendationTabs: Sendable {
+    var music: [Video]
+    var learn: [Video]
+    var story: [Video]
+}
+
+private struct RecommendationTabsResponse: Decodable, Sendable {
+    let music: [YatteeVideo]
+    let learn: [YatteeVideo]
+    let story: [YatteeVideo]
+}
+
 /// Yattee Y: one entry of the server's transcript queue (the 文字稿 list).
 struct TranscriptJob: Decodable, Identifiable, Sendable {
     let id: String
@@ -115,6 +128,14 @@ extension YatteeServerAPI {
 
     func transcriptJobs(instance: Instance) async throws -> [TranscriptJob] {
         try await httpClient.fetch(GenericEndpoint.get("/api/v1/transcripts"), baseURL: instance.url)
+    }
+
+    func recommendationTabs(instance: Instance) async throws -> RecommendationTabs {
+        let r: RecommendationTabsResponse = try await httpClient.fetch(
+            GenericEndpoint.get("/api/v1/recommended/tabs"), baseURL: instance.url)
+        return RecommendationTabs(music: r.music.map { $0.toVideo() },
+                                  learn: r.learn.map { $0.toVideo() },
+                                  story: r.story.map { $0.toVideo() })
     }
 
     func requestTranscript(videoID: String, title: String, instance: Instance) async throws -> TranscriptStatus {
@@ -293,6 +314,10 @@ extension ContentService {
 
     func transcriptJobs(instance: Instance) async throws -> [TranscriptJob] {
         try await yatteeServerAPI(for: instance).transcriptJobs(instance: instance)
+    }
+
+    func recommendationTabs(instance: Instance) async throws -> RecommendationTabs {
+        try await yatteeServerAPI(for: instance).recommendationTabs(instance: instance)
     }
 
     func requestTranscript(videoID: String, title: String, instance: Instance) async throws -> TranscriptStatus {
