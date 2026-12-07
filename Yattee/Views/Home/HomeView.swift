@@ -451,10 +451,17 @@ struct HomeView: View {
         backgroundStyle.color
             .ignoresSafeArea()
             .overlay(
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        Spacer().frame(height: 16)
-                        homeContent
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            Spacer().frame(height: 16).id("home.top")
+                            homeContent
+                        }
+                    }
+                    // Yattee Y: tapping Home again while on Home scrolls back to the top.
+                    .onChange(of: appEnvironment?.navigationCoordinator.router.scrollToTopToken) { _, _ in
+                        guard appEnvironment?.navigationCoordinator.router.selection == .home else { return }
+                        withAnimation { proxy.scrollTo("home.top", anchor: .top) }
                     }
                 }
                 #if os(iOS)

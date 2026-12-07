@@ -182,7 +182,7 @@ struct UnifiedTabView: View {
         // List selection is optional; deselecting keeps the current section.
         let selection = Binding<SidebarItem?>(
             get: { router.selection },
-            set: { if let item = $0 { router.selection = item } }
+            set: { if let item = $0 { router.tap(item) } }
         )
 
         return List(selection: selection) {

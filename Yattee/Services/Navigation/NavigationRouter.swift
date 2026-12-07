@@ -85,6 +85,24 @@ final class NavigationRouter {
         selection = item
     }
 
+    /// Yattee Y: bumped when the user taps the section they are already on while it
+    /// shows its root page, so that page scrolls back to the top.
+    var scrollToTopToken = 0
+
+    /// Tab bar / sidebar tap. Tapping the section already selected goes back to its
+    /// root page (or, already there, to the top) instead of doing nothing.
+    func tap(_ item: SidebarItem) {
+        guard item == selection else {
+            selection = item
+            return
+        }
+        if stack(for: item).isEmpty {
+            scrollToTopToken += 1
+        } else {
+            popToRoot(item)
+        }
+    }
+
     // MARK: - Startup
 
     /// Applies the configured startup section once per app run. Later layout

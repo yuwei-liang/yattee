@@ -39,7 +39,14 @@ struct CompactTabView: View {
     var body: some View {
         @Bindable var router = router
 
-        TabView(selection: $router.selection) {
+        // Yattee Y: the setter also runs when the current tab is tapped again; that
+        // goes back to the tab's root page (and to the top).
+        let tabSelection = Binding<SidebarItem>(
+            get: { router.selection },
+            set: { router.tap($0) }
+        )
+
+        TabView(selection: tabSelection) {
             // Fixed: Home (first)
             Tab(value: SidebarItem.home) {
                 NavigationStack(path: router.path(for: .home)) {
