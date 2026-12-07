@@ -377,6 +377,13 @@ struct UnifiedTabView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .zoomTransitionNamespace(zoomTransition)
+        // Yattee Y: while browsing with a video still loaded, the remote's Play/Pause
+        // button brings the player back (the sidebar's Now Playing row is easy to miss).
+        .onPlayPauseCommand {
+            if shouldShowNowPlaying {
+                appEnvironment?.navigationCoordinator.expandPlayer()
+            }
+        }
         .onAppear {
             configureSidebarManager()
             router.applyStartupTabIfNeeded(settingsManager?.effectiveStartupTabForSidebar() ?? .home)
@@ -420,7 +427,7 @@ struct UnifiedTabView: View {
                         router.select(.home)
                     }
             } label: {
-                Label("\(currentVideo.title)\n\(currentVideo.author.name)", systemImage: SidebarItem.nowPlaying.systemImage)
+                Label("继续播放（▶︎❙❙ 键）\n\(currentVideo.title)", systemImage: SidebarItem.nowPlaying.systemImage)
             }
         }
 
