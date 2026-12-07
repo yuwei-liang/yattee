@@ -120,7 +120,9 @@ jobs:
 
   macos:
     # Only this fork's owner can trigger a signed build; forks and PRs never see the key.
-    if: github.repository == 'yuwei-liang/yattee' && github.actor == 'yuwei-liang' && (github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == 'both' || contains(inputs.platforms, 'macos'))
+    # One xcode-27 runner at a time: queued jobs time out, so the platforms build in turn.
+    needs: [ios]
+    if: ${{ !cancelled() && github.repository == 'yuwei-liang/yattee' && github.actor == 'yuwei-liang' && (github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == 'both' || contains(inputs.platforms, 'macos')) }}
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
@@ -222,7 +224,9 @@ jobs:
 
   tvos:
     # Only this fork's owner can trigger a signed build; forks and PRs never see the key.
-    if: github.repository == 'yuwei-liang/yattee' && github.actor == 'yuwei-liang' && (github.event_name == 'push' || inputs.platforms == 'all' || contains(inputs.platforms, 'tvos'))
+    # One xcode-27 runner at a time: queued jobs time out, so the platforms build in turn.
+    needs: [macos]
+    if: ${{ !cancelled() && github.repository == 'yuwei-liang/yattee' && github.actor == 'yuwei-liang' && (github.event_name == 'push' || inputs.platforms == 'all' || contains(inputs.platforms, 'tvos')) }}
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
