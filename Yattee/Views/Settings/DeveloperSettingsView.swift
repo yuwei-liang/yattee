@@ -97,6 +97,15 @@ struct DeveloperSettingsView: View {
             }
 
             if loggingEnabled {
+                // Yattee Y: one press sends the log to the home server for debugging.
+                Button {
+                    if let appEnvironment {
+                        Task { await DiagnosticsSender.send(appEnvironment) }
+                    }
+                } label: {
+                    Label("发日志给 Claude", systemImage: "ladybug")
+                }
+
                 #if os(tvOS)
                 NavigationLink {
                     LogViewerView()

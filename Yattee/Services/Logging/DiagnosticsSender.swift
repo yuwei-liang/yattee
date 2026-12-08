@@ -1,0 +1,41 @@
+//
+//  DiagnosticsSender.swift
+//  Yattee
+//
+//  Yattee Y: 「发日志给 Claude」 — uploads the in-app log to the Yattee Server
+//  (data/diagnostics on the home NAS), where whoever is debugging reads it.
+//
+
+import SwiftUI
+
+@MainActor
+enum DiagnosticsSender {
+    static func send(_ appEnvironment: AppEnvironment) async {
+        guard let server = appEnvironment.instancesManager.enabledYatteeServerInstances.first else {
+            appEnvironment.toastManager.show(
+                category: .error, title: "日志没发出去", subtitle: "没有可用的 Yattee 服务器。",
+                icon: "exclamationmark.triangle", iconColor: .red)
+            return
+        }
+        let info = Bundle.main.infoDictionary
+        let version = "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+        #if os(tvOS)
+        let device = "Apple TV"
+        #elseif os(iOS)
+        let device = UIDevice.current.model
+        #else
+        let device = "Mac"
+        #endif
+        do {
+            try await appEnvironment.contentService.uploadDiagnostics(
+                logs: LoggingService.shared.exportLogs(), device: device, version: version, instance: server)
+            appEnvironment.toastManager.show(
+                category: .success, title: "日志已发送", subtitle: "存到了 \(server.displayName)",
+                icon: "checkmark.circle", iconColor: .green)
+        } catch {
+            appEnvironment.toastManager.show(
+                category: .error, title: "日志没发出去", subtitle: error.localizedDescription,
+                icon: "exclamationmark.triangle", iconColor: .red)
+        }
+    }
+}

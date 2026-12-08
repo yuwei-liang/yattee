@@ -204,26 +204,8 @@ struct DownloadsView: View {
     }
 
     private func sendLogs() async {
-        guard let appEnvironment,
-              let server = appEnvironment.instancesManager.enabledYatteeServerInstances.first else { return }
-        let info = Bundle.main.infoDictionary
-        let version = "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
-        #if os(iOS)
-        let device = UIDevice.current.model
-        #else
-        let device = "Mac"
-        #endif
-        do {
-            try await appEnvironment.contentService.uploadDiagnostics(
-                logs: LoggingService.shared.exportLogs(), device: device, version: version, instance: server)
-            appEnvironment.toastManager.show(
-                category: .success, title: "日志已发送", subtitle: "存到了 \(server.displayName)",
-                icon: "checkmark.circle", iconColor: .green)
-        } catch {
-            appEnvironment.toastManager.show(
-                category: .error, title: "日志没发出去", subtitle: error.localizedDescription,
-                icon: "exclamationmark.triangle", iconColor: .red)
-        }
+        guard let appEnvironment else { return }
+        await DiagnosticsSender.send(appEnvironment)
     }
 
     @ViewBuilder
