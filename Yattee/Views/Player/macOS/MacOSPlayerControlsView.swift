@@ -291,7 +291,8 @@ struct MacOSPlayerControlsView: View {
                     .allowsHitTesting(playerState.playbackState != .ended && !playerState.isFailed)
 
                 // Yattee Y: comments floating over the video (C)
-                YatteeYCommentsOverlay()
+                // Top bar = 16 pt padding + traffic lights + ~36 pt buttons; start below it.
+                YatteeYCommentsOverlay(topInset: 16 + trafficLightInset + 56)
 
                 // Yattee Y: stalled waiting for data → say so, with what to do about it
                 StallCardView(playerState: playerState)

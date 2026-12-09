@@ -282,6 +282,10 @@ struct YatteeYPanelButtons: View {
 
 /// Comments on a translucent panel over the right side of the video.
 struct YatteeYCommentsOverlay: View {
+    /// Space kept clear above the panel so it doesn't sit under the player's
+    /// top bar (pin / close buttons) — clicking its 收起 used to hit 关闭 instead.
+    var topInset: CGFloat = 44
+
     private let extras = YatteeYPlayerExtras.shared
 
     var body: some View {
@@ -311,7 +315,7 @@ struct YatteeYCommentsOverlay: View {
                 .frame(maxHeight: .infinity)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
                 .environment(\.colorScheme, .dark)
-                .padding(.top, 44)
+                .padding(.top, topInset)
                 .padding(.bottom, 96)
                 .padding(.trailing, 12)
                 .frame(maxWidth: .infinity, alignment: .trailing)
