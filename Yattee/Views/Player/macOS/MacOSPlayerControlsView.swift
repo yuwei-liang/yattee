@@ -293,6 +293,9 @@ struct MacOSPlayerControlsView: View {
                 // Yattee Y: comments floating over the video (C)
                 YatteeYCommentsOverlay()
 
+                // Yattee Y: stalled waiting for data → say so, with what to do about it
+                StallCardView(playerState: playerState)
+
                 // Top bar (from preset top section) + control bar at bottom center
                 if let layout {
                     VStack(spacing: 0) {

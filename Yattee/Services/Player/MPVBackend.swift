@@ -2043,6 +2043,21 @@ extension MPVBackend: MPVClientDelegate {
         }
     }
 
+    // MARK: - Yattee Y: stall card
+
+    /// What the 「正在缓冲」 card shows: whether mpv is waiting for data, how full its
+    /// buffer is, and how fast data is arriving.
+    struct StallSnapshot: Sendable {
+        let isWaitingForData: Bool
+        let bufferPercent: Int
+        let bytesPerSecond: Double?
+    }
+
+    func stallSnapshot() async -> StallSnapshot {
+        let speed = await mpvClient?.getDoubleAsync("cache-speed")
+        return StallSnapshot(isWaitingForData: pausedForCache, bufferPercent: cacheBufferingState, bytesPerSecond: speed)
+    }
+
     // MARK: - Buffer Stall Detection
 
     /// Start monitoring for buffer stall (buffer stuck at 0% for too long).
