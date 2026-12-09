@@ -173,7 +173,7 @@ struct TappableVideoModifier: ViewModifier {
 
         let videoDuration = video.duration
         // When duration is 0 (not yet loaded), use a large threshold to avoid false "completed" detection
-        let completionThreshold = videoDuration > 0 ? videoDuration * 0.9 : Double.greatestFiniteMagnitude
+        let completionThreshold = WatchEntry.completionPoint(duration: videoDuration)
         // Minimum threshold - treat < 5 seconds as "not watched" to avoid asking for very short progress
         let minimumThreshold: TimeInterval = 5
 

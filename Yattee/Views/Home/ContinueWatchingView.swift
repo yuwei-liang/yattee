@@ -34,7 +34,7 @@ struct ContinueWatchingView: View {
 
     /// Filtered to only show in-progress videos.
     private var inProgressEntries: [WatchEntry] {
-        watchHistory.filter { !$0.isFinished && !$0.isLive && $0.watchedSeconds > 10 }
+        watchHistory.filter { !$0.isCompleted && !$0.isLive && $0.watchedSeconds > 10 }
     }
 
     // Grid layout configuration

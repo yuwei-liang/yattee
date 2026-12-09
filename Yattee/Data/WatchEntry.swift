@@ -165,6 +165,23 @@ final class WatchEntry {
 
     // MARK: - Methods
 
+    /// Yattee Y: the position past which a video counts as watched — within the last
+    /// minute (but at least 90% in), or 98%, whichever comes first. A flat 90% called a
+    /// 50-minute video "finished" with 5 minutes left and dropped it from Continue Watching.
+    static func completionPoint(duration: TimeInterval) -> TimeInterval {
+        guard duration > 0 else { return .greatestFiniteMagnitude }
+        return min(duration * 0.98, max(duration * 0.9, duration - 60))
+    }
+
+    /// Whether this counts as watched for Continue Watching. Entries an older build (or
+    /// another device) marked finished at 90% still show up when there's more than a
+    /// minute left; 「标为已看」 sets progress to 100%, so those stay hidden.
+    var isCompleted: Bool {
+        guard isFinished else { return false }
+        guard duration > 0 else { return true }
+        return watchedSeconds >= Self.completionPoint(duration: duration)
+    }
+
     /// Updates the watch progress.
     func updateProgress(seconds: TimeInterval, duration: TimeInterval? = nil) {
         watchedSeconds = seconds
@@ -175,11 +192,12 @@ final class WatchEntry {
             self.duration = newDuration
         }
 
-        // Mark as finished if watched more than 90%
-        if progress >= 0.9 && !isFinished {
+        // Mark as finished near the end (see completionPoint)
+        let completed = self.duration > 0 && seconds >= Self.completionPoint(duration: self.duration)
+        if completed && !isFinished {
             isFinished = true
             finishedAt = Date()
-        } else if progress < 0.9 && isFinished {
+        } else if !completed && isFinished {
             // Yattee Y: watching again (or a false finish) puts it back in Continue Watching.
             isFinished = false
             finishedAt = nil

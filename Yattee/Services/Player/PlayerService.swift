@@ -454,7 +454,7 @@ final class PlayerService {
             let seekTime: TimeInterval
             // Use state.duration as fallback for quality switching when video.duration might be 0
             let effectiveDuration = video.duration > 0 ? video.duration : state.duration
-            let completionThreshold = effectiveDuration * 0.9
+            let completionThreshold = WatchEntry.completionPoint(duration: effectiveDuration)
             let savedProgress = dataManager.watchProgress(for: video.id.videoID)
             LoggingService.shared.logPlayer("Replay check: savedProgress=\(savedProgress ?? -1), startTime=\(startTime ?? -1), duration=\(video.duration), threshold=\(completionThreshold)")
 
