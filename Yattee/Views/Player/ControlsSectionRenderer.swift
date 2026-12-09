@@ -54,6 +54,10 @@ struct ControlsSectionRenderer: View {
         HStack {
             ForEach(section.visibleButtons(isWideLayout: actions.isWideScreenLayout)) { config in
                 renderButton(config)
+                    // Yattee Y: which player buttons get used (UX redesign data).
+                    .simultaneousGesture(TapGesture().onEnded {
+                        UsageLog.shared.log("player_button", ["button": "\(config.buttonType)"])
+                    })
             }
         }
         .animation(.easeInOut(duration: 0.2), value: isVolumeExpanded)

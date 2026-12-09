@@ -455,6 +455,11 @@ struct HomeView: View {
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             Spacer().frame(height: 16).id("home.top")
+                            #if os(macOS)
+                            HomeSearchField()
+                                .padding(.horizontal, 20)
+                                .padding(.bottom, 12)
+                            #endif
                             homeContent
                         }
                     }

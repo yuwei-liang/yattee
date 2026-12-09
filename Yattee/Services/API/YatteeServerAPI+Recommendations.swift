@@ -95,6 +95,13 @@ private struct DiagnosticsBody: Encodable, Sendable {
     let logs: String
 }
 
+private struct UsageEventsBody: Encodable, Sendable {
+    let device: String
+    let version: String
+    let session: String
+    let events: [UsageLog.Event]
+}
+
 private struct OKResponse: Decodable, Sendable {
     let ok: Bool
 }
@@ -142,6 +149,13 @@ extension YatteeServerAPI {
         try await httpClient.fetch(
             GenericEndpoint.post("/api/v1/transcripts/\(videoID)", body: TranscriptRequestBody(title: title)),
             baseURL: instance.url)
+    }
+
+    /// Yattee Y: posts UI usage events to the server (data/events/) for UX redesign.
+    func uploadUsageEvents(_ events: [UsageLog.Event], device: String, version: String, session: String, instance: Instance) async throws {
+        let body = UsageEventsBody(device: device, version: version, session: session, events: events)
+        let _: OKResponse = try await httpClient.fetch(
+            GenericEndpoint.post("/api/v1/events", body: body), baseURL: instance.url)
     }
 
     /// Yattee Y: posts the in-app log to the server (data/diagnostics/) for debugging.
@@ -302,6 +316,10 @@ extension ContentService {
 
     func startRecommendationRebuild(instance: Instance) async throws {
         try await yatteeServerAPI(for: instance).startRecommendationRebuild(instance: instance)
+    }
+
+    func uploadUsageEvents(_ events: [UsageLog.Event], device: String, version: String, session: String, instance: Instance) async throws {
+        try await yatteeServerAPI(for: instance).uploadUsageEvents(events, device: device, version: version, session: session, instance: instance)
     }
 
     func uploadDiagnostics(logs: String, device: String, version: String, instance: Instance) async throws {

@@ -120,6 +120,9 @@ final class SearchViewModel {
     func search(query: String, resetResults: Bool = true) async {
         let trimmedQuery = query.trimmingCharacters(in: .whitespaces)
         guard !trimmedQuery.isEmpty else { return }
+        if resetResults {
+            UsageLog.shared.log("search", ["q": String(trimmedQuery.prefix(100))].merging(UsageLog.shared.location()) { a, _ in a })
+        }
         
         // Cancel any in-flight search to prevent race conditions
         searchTask?.cancel()

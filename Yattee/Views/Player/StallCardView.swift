@@ -98,6 +98,9 @@ struct StallCardView: View {
             if stalled {
                 if stallStart == nil { stallStart = now }
             } else {
+                if let stallStart, now.timeIntervalSince(stallStart) >= 2 {
+                    UsageLog.shared.log("stall", ["seconds": String(Int(now.timeIntervalSince(stallStart)))])
+                }
                 stallStart = nil
                 acting = false
             }
@@ -128,6 +131,7 @@ struct StallCardView: View {
         guard let appEnvironment, let video = playerState.currentVideo,
               appEnvironment.instancesManager.switchAwayFromCurrentYatteeServer() else { return }
         acting = true
+        UsageLog.shared.log("stall_action", ["action": "switch_server", "waited": String(waited)])
         LoggingService.shared.logPlayer("Stall card: switching server for \(video.id.videoID)")
         await appEnvironment.playerService.play(video: video, startTime: playerState.currentTime, forceStartTime: true)
     }
@@ -135,6 +139,7 @@ struct StallCardView: View {
     private func lowerQuality(_ stream: Stream) async {
         guard let appEnvironment else { return }
         acting = true
+        UsageLog.shared.log("stall_action", ["action": "lower_quality", "waited": String(waited)])
         LoggingService.shared.logPlayer("Stall card: lowering quality to \(stream.qualityLabel)")
         await appEnvironment.playerService.selectStreamManually(stream, audioStream: playerState.currentAudioStream)
     }

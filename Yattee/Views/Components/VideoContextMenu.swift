@@ -223,6 +223,7 @@ struct VideoContextMenuContent: View {
         // Play (hidden in player context since video is already playing)
         if showPlayAction {
             Button {
+                UsageLog.shared.log("menu", ["item": "video.context.play", "context": "\(context)"])
                 if let startTime {
                     appEnvironment?.playerService.openVideo(video, startTime: startTime)
                 } else {
@@ -246,6 +247,7 @@ struct VideoContextMenuContent: View {
                 }
             } else if isDownloaded, let download = snapshotDownload {
                 Button {
+                    UsageLog.shared.log("menu", ["item": "video.context.downloaded", "context": "\(context)"])
                     downloadToDelete = download
                     showingDeleteDownloadConfirmation = true
                 } label: {
@@ -253,6 +255,7 @@ struct VideoContextMenuContent: View {
                 }
             } else {
                 Button {
+                    UsageLog.shared.log("menu", ["item": "video.context.download", "context": "\(context)"])
                     startDownload(for: video)
                 } label: {
                     Label(String(localized: "video.context.download"), systemImage: "arrow.down.circle")
@@ -265,6 +268,7 @@ struct VideoContextMenuContent: View {
         // Yattee Y: read or copy the captions as text (e.g. to ask an AI about the video).
         if case .global = video.id.source {
             Button {
+                UsageLog.shared.log("menu", ["item": "文字稿", "context": "\(context)"])
                 presentAppSheet(.transcript(video))
             } label: {
                 Label("文字稿", systemImage: "text.quote")
@@ -282,6 +286,7 @@ struct VideoContextMenuContent: View {
         // The macOS ShareLink menu has no Copy Link item (#972)
         #if os(macOS)
         Button {
+            UsageLog.shared.log("menu", ["item": "video.context.copyLink", "context": "\(context)"])
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
             pasteboard.setString((appEnvironment?.shareURL(for: video) ?? video.shareURL).absoluteString, forType: .string)
@@ -318,6 +323,7 @@ struct VideoContextMenuContent: View {
         // Play from Beginning (only shown when there's saved progress)
         if showPlayAction, let startTime, startTime > 0 {
             Button {
+                UsageLog.shared.log("menu", ["item": "video.context.playFromBeginning", "context": "\(context)"])
                 appEnvironment?.playerService.openVideo(video, startTime: 0)
             } label: {
                 Label(String(localized: "video.context.playFromBeginning"), systemImage: "arrow.counterclockwise")
@@ -327,6 +333,7 @@ struct VideoContextMenuContent: View {
         // Mark as Watched / Unwatched
         if !video.isFromLocalFolder {
             Button {
+                UsageLog.shared.log("menu", ["item": "video.context.markUnwatched", "context": "\(context)"])
                 if isWatched {
                     appEnvironment?.dataManager.markAsUnwatched(videoID: video.id.videoID)
                 } else {
@@ -344,12 +351,14 @@ struct VideoContextMenuContent: View {
         // Queue actions (hidden in player context and when queue feature is disabled)
         if showQueueActions {
             Button {
+                UsageLog.shared.log("menu", ["item": "video.context.playNext", "context": "\(context)"])
                 appEnvironment?.queueManager.playNext(video)
             } label: {
                 Label(String(localized: "video.context.playNext"), systemImage: "text.line.first.and.arrowtriangle.forward")
             }
 
             Button {
+                UsageLog.shared.log("menu", ["item": "video.context.addToQueue", "context": "\(context)"])
                 appEnvironment?.queueManager.addToQueue(video)
             } label: {
                 Label(String(localized: "video.context.addToQueue"), systemImage: "text.append")
@@ -362,6 +371,7 @@ struct VideoContextMenuContent: View {
 
             ForEach(snapshotDevices) { device in
                 Button {
+                    UsageLog.shared.log("menu", ["item": "playOnRemote", "context": "\(context)"])
                     playOnRemoteDevice(device)
                 } label: {
                     Label(
@@ -378,6 +388,7 @@ struct VideoContextMenuContent: View {
 
             ForEach(snapshotDevices) { device in
                 Button {
+                    UsageLog.shared.log("menu", ["item": "moveToRemote", "context": "\(context)"])
                     moveToRemoteDevice(device)
                 } label: {
                     Label(
@@ -400,6 +411,7 @@ struct VideoContextMenuContent: View {
         // Yattee Y: send to unspin for argument analysis
         if UnspinSubmitter.canSubmit(video, in: appEnvironment) {
             Button {
+                UsageLog.shared.log("menu", ["item": "用 unspin 分析", "context": "\(context)"])
                 UnspinSubmitter.submit(video, in: appEnvironment)
             } label: {
                 Label("用 unspin 分析", systemImage: "scope")
@@ -408,6 +420,7 @@ struct VideoContextMenuContent: View {
 
         // Video Info
         Button {
+            UsageLog.shared.log("menu", ["item": "video.context.info", "context": "\(context)"])
             // Collapses the expanded player (also for related/queue rows
             // shown inside it) so the pushed screen isn't left underneath.
             appEnvironment?.navigationCoordinator.navigateToOpenedLink(.video(.loaded(video)))
@@ -418,6 +431,7 @@ struct VideoContextMenuContent: View {
         // Go to channel (hidden for media browser, or when no real channel info)
         if showGoToChannel && video.author.hasRealChannelInfo {
             Button {
+                UsageLog.shared.log("menu", ["item": "video.context.goToChannel", "context": "\(context)"])
                 appEnvironment?.navigationCoordinator.navigateToChannel(
                     for: video,
                     collapsePlayer: appEnvironment?.navigationCoordinator.isPlayerExpanded == true
@@ -430,6 +444,7 @@ struct VideoContextMenuContent: View {
         // Add to bookmarks / Remove from bookmarks
         if showBookmarkToggle {
             Button {
+                UsageLog.shared.log("menu", ["item": "video.context.removeFromBookmarks", "context": "\(context)"])
                 if isBookmarked {
                     appEnvironment?.dataManager.removeBookmark(for: video.id.videoID)
                 } else {
@@ -447,6 +462,7 @@ struct VideoContextMenuContent: View {
         // Add to playlist
         if showAddToPlaylist {
             Button {
+                UsageLog.shared.log("menu", ["item": "video.context.addToPlaylist", "context": "\(context)"])
                 presentAppSheet(.addToPlaylist(video))
             } label: {
                 Label(String(localized: "video.context.addToPlaylist"), systemImage: "text.badge.plus")

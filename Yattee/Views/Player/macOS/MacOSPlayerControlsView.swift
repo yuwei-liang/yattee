@@ -614,6 +614,10 @@ struct MacOSPlayerControlsView: View {
 
             // Let text fields receive typing (the field editor is an NSText).
             if window.firstResponder is NSText { return event }
+            if !event.isARepeat {
+                let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+                UsageLog.shared.log("player_key", ["key": event.charactersIgnoringModifiers ?? "?", "code": String(event.keyCode), "mods": String(mods.rawValue)])
+            }
 
             // When controls are locked, ignore playback keys (space/arrows/mute) and
             // only keep fullscreen (F) and exit-fullscreen (Esc) working.

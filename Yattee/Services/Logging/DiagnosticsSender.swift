@@ -11,6 +11,7 @@ import SwiftUI
 @MainActor
 enum DiagnosticsSender {
     static func send(_ appEnvironment: AppEnvironment) async {
+        UsageLog.shared.log("send_logs", UsageLog.shared.location())
         guard let server = appEnvironment.instancesManager.enabledYatteeServerInstances.first else {
             appEnvironment.toastManager.show(
                 category: .error, title: "日志没发出去", subtitle: "没有可用的 Yattee 服务器。",

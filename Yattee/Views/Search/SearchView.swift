@@ -139,6 +139,17 @@ struct SearchView: View {
         .task {
             initializeViewModel()
         }
+        .task(id: appEnvironment?.navigationCoordinator.router.pendingSearch) {
+            guard let router = appEnvironment?.navigationCoordinator.router,
+                  let query = router.pendingSearch else { return }
+            router.pendingSearch = nil
+            if searchTextBinding.wrappedValue != query {
+                suppressNextTextChangeSearch = true
+                searchTextBinding.wrappedValue = query
+            }
+            searchViewModel?.cancelSuggestions()
+            Task { await searchViewModel?.search(query: query) }
+        }
         .task(id: initialQuery) {
             // Auto-execute search when opened with an initial query
             if let query = initialQuery, !query.isEmpty, searchTextBinding.wrappedValue.isEmpty {

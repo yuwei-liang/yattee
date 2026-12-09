@@ -17,6 +17,7 @@ final class NavigationRouter {
     var selection: SidebarItem = .home {
         didSet {
             guard selection != oldValue else { return }
+            UsageLog.shared.log("page", ["to": selection.id, "from": oldValue.id])
             onSelectionChange?(selection)
         }
     }
@@ -27,6 +28,17 @@ final class NavigationRouter {
 
     /// Search field text, shared so it survives a layout swap.
     var searchText = ""
+
+    /// Yattee Y: a query typed somewhere else (the Home search field). The Search
+    /// page runs it once it is on screen, then clears this.
+    var pendingSearch: String?
+
+    func runSearch(_ query: String) {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        pendingSearch = trimmed
+        selection = .search
+    }
 
     /// Sidebar channels, playlists and sources. Owned here rather than by the
     /// sidebar layout so it is created and loaded once.
@@ -75,6 +87,7 @@ final class NavigationRouter {
             destination = .video(source, queueContext: queueContext)
         }
         stacks[selection.id, default: []].append(destination)
+        UsageLog.shared.log("open", ["page": UsageLog.kind(of: destination), "section": selection.id])
     }
 
     func popToRoot(_ item: SidebarItem? = nil) {
@@ -96,6 +109,7 @@ final class NavigationRouter {
             selection = item
             return
         }
+        UsageLog.shared.log("tab_retap", ["section": item.id])
         if stack(for: item).isEmpty {
             scrollToTopToken += 1
         } else {

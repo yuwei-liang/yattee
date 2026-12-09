@@ -281,6 +281,8 @@ struct YatteeApp: App {
         #if os(tvOS)
         .onChange(of: scenePhase) { _, newPhase in
             LoggingService.shared.logCloudKit("[ScenePhase] Transition to: \(newPhase)")
+            UsageLog.shared.log("app", ["phase": "\(newPhase)"])
+            if newPhase != .active { Task { await UsageLog.shared.flush() } }
 
             // Handle background playback
             appEnvironment.playerService.handleScenePhase(newPhase)
@@ -322,6 +324,8 @@ struct YatteeApp: App {
         #else
         .onChange(of: scenePhase) { _, newPhase in
             LoggingService.shared.logCloudKit("[ScenePhase] Transition to: \(newPhase)")
+            UsageLog.shared.log("app", ["phase": "\(newPhase)"])
+            if newPhase != .active { Task { await UsageLog.shared.flush() } }
 
             // Handle background playback
             appEnvironment.playerService.handleScenePhase(newPhase)
