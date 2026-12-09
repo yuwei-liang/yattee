@@ -653,6 +653,15 @@ struct VideoContextMenuView: View {
                 downloadToDelete: $downloadToDelete,
                 appEnvironment: appEnvironment
             )
+            // Yattee Y: report a playback problem straight from the player.
+            if let appEnvironment {
+                Divider()
+                Button {
+                    Task { await DiagnosticsSender.send(appEnvironment) }
+                } label: {
+                    Label("发日志给 Claude", systemImage: "ladybug")
+                }
+            }
         } label: {
             contextMenuLabel
         }

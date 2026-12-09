@@ -205,6 +205,19 @@ struct TVDetailsPanel: View {
             }
             .buttonStyle(.bordered)
             .focused($focusedItem, equals: .channelButton)
+
+            // Yattee Y: report a playback problem straight from the player.
+            if let appEnvironment {
+                Button {
+                    Task { await DiagnosticsSender.send(appEnvironment) }
+                } label: {
+                    Label("发日志", systemImage: "ladybug")
+                        .font(.callout)
+                        .fontWeight(.medium)
+                }
+                .buttonStyle(.bordered)
+                .focused($focusedItem, equals: .sendLogsButton)
+            }
         }
     }
 
@@ -300,6 +313,7 @@ enum TVDetailsTab: String, CaseIterable {
 enum TVDetailsFocusItem: Hashable {
     case tabPicker
     case channelButton
+    case sendLogsButton
 }
 
 /// Scrollable description view with click-to-lock scrolling.

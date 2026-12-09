@@ -134,6 +134,8 @@ final class MPVBackend: PlayerBackend {
     private var hwdecFallbackReported = false
     private var hwdecFallbackAlertPending = false
     private var lastScenePhase: ScenePhase = .active
+    /// Whether the current audio comes from a separate (external) track, as YouTube DASH does.
+    private var currentAudioIsExternal = false
     private var lastScenePhaseChange: Date?
     #if os(tvOS)
     private var videoGamma: String = ""
@@ -446,6 +448,7 @@ final class MPVBackend: PlayerBackend {
         
         resetHwdecFallbackTracking()
         LoggingService.shared.logMPV("MPV loading stream", details:"\(stream.qualityLabel) - \(stream.format)\n\(stream.url.absoluteString)\nEDL: \(actualUseEDL) (requested: \(useEDL), isLive: \(stream.isLive))\nStream info: videoCodec=\(stream.videoCodec ?? "nil"), audioCodec=\(stream.audioCodec ?? "nil")")
+        currentAudioIsExternal = audioStream != nil
         if let audioStream {
             LoggingService.shared.logMPV("MPV loading separate audio track", details: "\(audioStream.audioLanguage ?? "default") - \(audioStream.format)\n\(audioStream.url.absoluteString)\nAudio codec: \(audioStream.audioCodec ?? "nil")")
         }
@@ -1771,6 +1774,10 @@ extension MPVBackend: MPVClientDelegate {
                 // Use cached values to avoid sync fetch on main thread
                 LoggingService.shared.debug("MPV: paused-for-cache = \(isPausedForCache), cache-time = \(demuxerCacheTime)s", category: .mpv)
 
+                if isPausedForCache && !isInitialLoading {
+                    Task { @MainActor [weak self] in await self?.logStallBreakdown() }
+                }
+
                 // Check for buffer stall condition
                 if isPausedForCache && cacheBufferingState == 0 && !isInitialLoading {
                     startBufferStallDetection()
@@ -2102,6 +2109,39 @@ extension MPVBackend: MPVClientDelegate {
         let bufferPercent: Int
         let bytesPerSecond: Double?
     }
+
+    /// Logs where a stall comes from. `demuxer-cache-time` only covers the main (video)
+    /// file; YouTube audio is a separate external track, so a stall with plenty of video
+    /// cached means the audio track ran dry. Logs once at the start, then every 5 s.
+    private func logStallBreakdown() async {
+        var round = 0
+        while pausedForCache, let client = mpvClient, round < 24 {
+            async let pos = client.getDoubleAsync("time-pos")
+            async let audioPts = client.getDoubleAsync("audio-pts")
+            async let cacheEnd = client.getDoubleAsync("demuxer-cache-time")
+            async let speed = client.getDoubleAsync("cache-speed")
+            async let state = client.getStringAsync("demuxer-cache-state")
+            let (p, a, end, sp, st) = await (pos, audioPts, cacheEnd, speed, state)
+            let videoAhead = (end ?? 0) - (p ?? 0)
+            let audioHasExternal = currentAudioIsExternal
+            let suspect: String
+            if videoAhead > 5 && audioHasExternal {
+                suspect = "audio track (video has \(Int(videoAhead))s ahead)"
+            } else if videoAhead <= 5 {
+                suspect = "video track (only \(String(format: "%.1f", videoAhead))s ahead)"
+            } else {
+                suspect = "unknown"
+            }
+            LoggingService.shared.info(
+                "Stall breakdown #\(round): suspect=\(suspect), pos=\(p.map { String(format: "%.1f", $0) } ?? "?"), audio-pts=\(a.map { String(format: "%.1f", $0) } ?? "?"), video-cache-end=\(end.map { String(format: "%.1f", $0) } ?? "?"), speed=\(Int(sp ?? -1))B/s, buffering=\(cacheBufferingState)%, externalAudio=\(audioHasExternal)",
+                category: .mpv,
+                details: st.map { String($0.prefix(1200)) }
+            )
+            round += 1
+            try? await Task.sleep(for: .seconds(5))
+        }
+    }
+
 
     func stallSnapshot() async -> StallSnapshot {
         let speed = await mpvClient?.getDoubleAsync("cache-speed")

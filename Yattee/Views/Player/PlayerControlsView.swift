@@ -228,6 +228,11 @@ struct PlayerControlsView: View {
                     .padding(.trailing, 12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
 
+                // Yattee Y: say so when the video stalls waiting for data.
+                // Sits below the centre play button while controls are showing.
+                StallCardView(playerState: playerState)
+                    .offset(y: shouldShowControls ? min(80, geometry.size.height * 0.28) : 0)
+
                 // Gesture feedback overlays
                 gestureFeedbackLayer(geometry: geometry)
             }

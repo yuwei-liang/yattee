@@ -7,7 +7,7 @@
 //  「换服务器」 and 「降到 720p」.
 //
 
-#if os(macOS)
+#if os(macOS) || os(iOS)
 import SwiftUI
 
 struct StallCardView: View {
