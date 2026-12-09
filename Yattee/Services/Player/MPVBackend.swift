@@ -137,6 +137,8 @@ final class MPVBackend: PlayerBackend {
     private var lastScenePhaseChange: Date?
     #if os(tvOS)
     private var videoGamma: String = ""
+    private var audioRouteObserver: NSObjectProtocol?
+    private var audioReloadTask: Task<Void, Never>?
     #endif
     
     // Async initialization tracking
@@ -389,6 +391,9 @@ final class MPVBackend: PlayerBackend {
             MPVLogging.log("setupMPVAsync: complete")
             
             isSetupComplete = true
+            #if os(tvOS)
+            startAudioRouteRecovery()
+            #endif
         } catch {
             LoggingService.shared.logMPVError("Failed to initialize MPV", error: error)
             MPVLogging.warn("setupMPVAsync: FAILED", details: "\(error)")
@@ -396,6 +401,13 @@ final class MPVBackend: PlayerBackend {
     }
 
     private func cleanup() {
+        #if os(tvOS)
+        if let audioRouteObserver {
+            NotificationCenter.default.removeObserver(audioRouteObserver)
+            self.audioRouteObserver = nil
+        }
+        audioReloadTask?.cancel()
+        #endif
         // Stop buffer stall detection
         stopBufferStallDetection()
         stopPlaybackStatsLogging()
@@ -1847,6 +1859,44 @@ extension MPVBackend: MPVClientDelegate {
         let gamma = videoGamma.isEmpty ? nil : videoGamma
         Task { @MainActor in
             TVDisplayModeManager.shared.apply(fps: fps, gamma: gamma)
+        }
+    }
+
+    /// tvOS sometimes moves the output from HDMI to an "AirPlay" route in the middle of
+    /// playback (seen with a Sonos Beam on HDMI ARC). mpv's avfoundation AO restarts on
+    /// the system notification but then underruns forever, so the speaker goes silent
+    /// until playback is paused. Rebuild the audio output once the route settles.
+    private func startAudioRouteRecovery() {
+        guard audioRouteObserver == nil else { return }
+        audioRouteObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] notification in
+            let reason = (notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
+                .flatMap(AVAudioSession.RouteChangeReason.init)
+            Task { @MainActor [weak self] in
+                self?.handleAudioRouteChangeForRecovery(reason: reason)
+            }
+        }
+    }
+
+    private func handleAudioRouteChangeForRecovery(reason: AVAudioSession.RouteChangeReason?) {
+        let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+        let route = outputs.map {
+            "\($0.portName) [\($0.portType.rawValue), ch=\($0.channels?.count ?? 0)]"
+        }.joined(separator: ", ")
+        LoggingService.shared.info(
+            "Audio route changed (reason=\(reason.map { String($0.rawValue) } ?? "?"), playing=\(isPlaying)): \(route.isEmpty ? "no outputs" : route)",
+            category: .mpv
+        )
+        guard isPlaying else { return }
+        audioReloadTask?.cancel()
+        audioReloadTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard let self, !Task.isCancelled, self.isPlaying, let client = self.mpvClient else { return }
+            LoggingService.shared.info("Reloading audio output after route change", category: .mpv)
+            client.commandAsync(["ao-reload"])
         }
     }
 
