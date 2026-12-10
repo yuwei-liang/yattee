@@ -75,7 +75,9 @@ struct MacOSControlBar: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .frame(maxWidth: 500)
+        // Yattee Y: the button row outgrew 500 (comments, split view, AirPlay);
+        // the glass must cover it. The parent still caps the bar at 650.
+        .frame(maxWidth: 650)
         .glassBackground(.regular, in: .rect(cornerRadius: 16), colorScheme: globalSettings.controlBarTheme.colorScheme)
         .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
         // Seek preview overlay - positioned just above the progress bar (overlapping the bar)

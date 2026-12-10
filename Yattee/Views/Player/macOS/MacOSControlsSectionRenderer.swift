@@ -45,9 +45,25 @@ struct MacOSControlsSectionRenderer: View {
                     .simultaneousGesture(TapGesture().onEnded {
                         UsageLog.shared.log("player_button", ["button": "\(config.buttonType)"])
                     })
+                // Yattee Y: audio output picker right after the volume control,
+                // even in saved layouts that predate it.
+                if config.buttonType == .volume, context == .bar,
+                   !section.buttons.contains(where: { $0.buttonType == .airplay }) {
+                    airplayButton
+                }
             }
         }
         .animation(.easeInOut(duration: 0.2), value: isVolumeExpanded)
+    }
+
+    /// Yattee Y: system route picker (speakers, headphones, AirPlay speakers like Sonos).
+    private var airplayButton: some View {
+        AirPlayButton()
+            .frame(width: frameSize, height: frameSize)
+            .help("声音输出（扬声器 / 耳机 / AirPlay 音箱）")
+            .simultaneousGesture(TapGesture().onEnded {
+                UsageLog.shared.log("player_button", ["button": "airplay"])
+            })
     }
 
     // MARK: - Metrics
@@ -144,6 +160,9 @@ struct MacOSControlsSectionRenderer: View {
                 .disabled(isLocked)
                 .opacity(isLocked ? 0.5 : 1.0)
             }
+
+        case .airplay:
+            airplayButton
 
         case .settings:
             if actions.onShowSettings != nil {
