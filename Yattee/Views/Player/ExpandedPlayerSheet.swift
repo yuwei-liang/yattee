@@ -192,6 +192,12 @@ struct ExpandedPlayerSheet: View {
                     switchToStream(stream, audioStream: audioStream)
                 }
             )
+            #if os(iOS)
+            .fullScreenCover(isPresented: Bindable(DrivingMode.shared).isOn) {
+                DrivingModeView()
+                    .environment(\.appEnvironment, appEnvironment)
+            }
+            #endif
     }
 
     // MARK: - Player Content with Overlays

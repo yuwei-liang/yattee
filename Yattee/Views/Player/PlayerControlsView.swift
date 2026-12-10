@@ -878,6 +878,7 @@ struct PlayerControlsView: View {
                 Button {
                     seekBackwardTrigger.toggle()
                     Task { await onSeekBackward(TimeInterval(settings.seekBackwardSeconds)) }
+                    SeekToast.shared.add(-settings.seekBackwardSeconds)
                     resetHideTimer()
                 } label: {
                     centerButtonContent(
@@ -938,6 +939,7 @@ struct PlayerControlsView: View {
                 Button {
                     seekForwardTrigger.toggle()
                     Task { await onSeekForward(TimeInterval(settings.seekForwardSeconds)) }
+                    SeekToast.shared.add(settings.seekForwardSeconds)
                     resetHideTimer()
                 } label: {
                     centerButtonContent(

@@ -367,6 +367,19 @@ final class PlayerState {
         !queue.isEmpty
     }
 
+    /// Yattee Y: what "Next" plays when the queue is empty — the first related
+    /// video that isn't the current one and wasn't just played.
+    var relatedNextCandidate: Video? {
+        guard let current = currentVideo, let related = current.relatedVideos else { return nil }
+        let recent = Set(history.map { $0.video.id })
+        return related.first { $0.id != current.id && !recent.contains($0.id) && !$0.isLive }
+    }
+
+    /// Yattee Y: Next is possible from the queue or, failing that, from related videos.
+    var canPlayNext: Bool {
+        hasNext || relatedNextCandidate != nil
+    }
+
     /// Current queue playback mode.
     var queueMode: QueueMode = .loadSaved() {
         didSet {

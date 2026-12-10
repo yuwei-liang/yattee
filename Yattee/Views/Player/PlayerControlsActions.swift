@@ -402,7 +402,7 @@ struct PlayerControlsActions {
 
     /// Whether play next button should be enabled
     var hasNextInQueue: Bool {
-        playerState.hasNext
+        playerState.canPlayNext
     }
 
     /// Whether play previous button should be enabled

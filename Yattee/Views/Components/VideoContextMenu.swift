@@ -672,6 +672,14 @@ struct VideoContextMenuView: View {
             // Yattee Y: report a playback problem straight from the player.
             if let appEnvironment {
                 Divider()
+                #if os(iOS)
+                Button {
+                    UsageLog.shared.log("menu", ["item": "drivingMode", "context": "player"])
+                    DrivingMode.shared.isOn = true
+                } label: {
+                    Label("开车模式", systemImage: "car.fill")
+                }
+                #endif
                 Button {
                     Task { await DiagnosticsSender.send(appEnvironment) }
                 } label: {

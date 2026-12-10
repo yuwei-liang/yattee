@@ -218,7 +218,7 @@ struct PlaybackCommands: Commands {
             Text(String(localized: "menu.playback.nextVideo"))
         }
         .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
-        .disabled(!hasActiveVideo || !state.hasNext)
+        .disabled(!hasActiveVideo || !state.canPlayNext)
     }
 
     // MARK: - Speed

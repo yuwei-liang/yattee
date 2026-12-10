@@ -930,6 +930,12 @@ final class PlayerService {
             break // Use default behavior below
         }
 
+        // Yattee Y: empty queue - fall back to the first related video
+        if state.queue.isEmpty, state.queueMode == .normal, let related = state.relatedNextCandidate {
+            openVideo(related)
+            return
+        }
+
         // Normal/repeatAll advance behavior
         guard let next = state.advanceQueue() else { return }
         pushCurrentToHistoryIfNeeded()
@@ -1206,6 +1212,11 @@ final class PlayerService {
         playbackGeneration += 1
 
         reportWatchBeingReplaced(by: video)
+
+        // Yattee Y: remember what was on screen so "Previous" can go back to it
+        if let current = state.currentVideo, current.id != video.id, !current.isLive {
+            pushCurrentToHistoryIfNeeded()
+        }
 
         // Set video info before expanding so the sheet animates with content visible
         state.setPlaybackState(.loading)
