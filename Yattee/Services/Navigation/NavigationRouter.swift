@@ -172,23 +172,29 @@ final class NavigationRouter {
             host = isAvailable(.subscriptionsFeed) ? .subscriptionsFeed : .home
             root = .channel(channelID, source)
         case .playlist, .remotePlaylist:
-            host = isAvailable(.playlistsList) ? .playlistsList : .home
+            host = isAvailable(.playlistsList) ? .playlistsList : (isAvailable(.mine) ? .mine : .home)
             root = current.navigationDestination()
         case .mediaSource(let id, _, _):
-            host = isAvailable(.sources) ? .sources : .home
+            host = isAvailable(.sources) ? .sources : (isAvailable(.mine) ? .mine : .home)
             root = .mediaSource(id)
         case .instance(let id, _, _):
-            host = isAvailable(.sources) ? .sources : .home
+            host = isAvailable(.sources) ? .sources : (isAvailable(.mine) ? .mine : .home)
             root = instance(id).map { .instanceBrowse($0) }
         case .sources:
-            host = .home
+            host = isAvailable(.mine) ? .mine : .home
             root = .mediaSources
         case .settings:
-            host = .home
-            root = nil
-            pendingSettingsSheet = true
+            if isAvailable(.mine) {
+                host = .mine
+                root = .settings
+            } else {
+                host = .home
+                root = nil
+                pendingSettingsSheet = true
+            }
         default:
-            host = .home
+            // Yattee Y: history, bookmarks, downloads and the rest live under 我的.
+            host = isAvailable(.mine) ? .mine : .home
             root = current.navigationDestination()
         }
 

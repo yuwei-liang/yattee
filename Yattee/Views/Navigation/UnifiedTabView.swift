@@ -185,38 +185,11 @@ struct UnifiedTabView: View {
             set: { if let item = $0 { router.tap(item) } }
         )
 
+        // Yattee Y: 搜索 / 推荐 / 订阅 / 我的 — the same four as the iPhone tab bar.
         return List(selection: selection) {
-            ForEach(visibleMainItems) { item in
-                sidebarRow(for: item)
-            }
-
-            if !sidebarManager.hasNoSources && (settingsManager?.sidebarSourcesEnabled ?? true) {
-                Section(String(localized: "sidebar.section.sources")) {
-                    ForEach(sidebarManager.sortedSourceItems) { item in
-                        NavigationLink(value: item) {
-                            Label(item.title, systemImage: item.systemImage)
-                        }
-                    }
-                }
-            }
-
-            if !sidebarManager.channelItems.isEmpty && (settingsManager?.sidebarChannelsEnabled ?? true) {
-                Section(String(localized: "sidebar.section.channels")) {
-                    ForEach(sidebarManager.channelItems) { item in
-                        NavigationLink(value: item) {
-                            channelLabel(for: item)
-                        }
-                    }
-                }
-            }
-
-            if !sidebarManager.playlistItems.isEmpty && (settingsManager?.sidebarPlaylistsEnabled ?? true) {
-                Section(String(localized: "sidebar.section.playlists")) {
-                    ForEach(sidebarManager.playlistItems) { item in
-                        NavigationLink(value: item) {
-                            playlistLabel(for: item)
-                        }
-                    }
+            ForEach(Self.yatteeYItems, id: \.self) { item in
+                NavigationLink(value: item) {
+                    Label(item == .subscriptionsFeed ? "订阅" : item.title, systemImage: item.systemImage)
                 }
             }
         }
@@ -294,6 +267,10 @@ struct UnifiedTabView: View {
             NavigationStack(path: router.path(for: .continueWatching)) {
                 ContinueWatchingView()
                     .withNavigationDestinations()
+            }
+        case .mine:
+            NavigationStack(path: router.path(for: .mine)) {
+                MineView().withNavigationDestinations()
             }
         case .channel:
             channelContent(for: selection)
@@ -373,7 +350,6 @@ struct UnifiedTabView: View {
 
         TabView(selection: $router.selection) {
             mainTabs
-            sidebarSections
         }
         .tabViewStyle(.sidebarAdaptable)
         .zoomTransitionNamespace(zoomTransition)
@@ -431,8 +407,17 @@ struct UnifiedTabView: View {
             }
         }
 
-        ForEach(visibleMainItems) { item in
-            mainTab(for: item)
+        // Yattee Y: 搜索 / 推荐 / 订阅 / 我的 — the same four as the iPhone tab bar.
+        mainTab(for: .search)
+        mainTab(for: .home)
+        mainTab(for: .subscriptions)
+        Tab(value: SidebarItem.mine) {
+            NavigationStack(path: router.path(for: .mine)) {
+                MineView()
+                    .withNavigationDestinations()
+            }
+        } label: {
+            Label(SidebarItem.mine.title, systemImage: SidebarItem.mine.systemImage)
         }
     }
 
@@ -466,7 +451,7 @@ struct UnifiedTabView: View {
                         .withNavigationDestinations()
                 }
             } label: {
-                Label(SidebarItem.subscriptionsFeed.title, systemImage: SidebarItem.subscriptionsFeed.systemImage)
+                Label("订阅", systemImage: SidebarItem.subscriptionsFeed.systemImage)
             }
 
         case .bookmarks:
@@ -650,12 +635,14 @@ extension UnifiedTabView {
 
     /// Main items hidden from the sidebar by customization (or selected in the
     /// tab bar layout) are remapped onto a row that can host them.
+    static let yatteeYItems: [SidebarItem] = [.search, .home, .subscriptionsFeed, .mine]
+
     func ensureSelectionIsAvailable(visibleMainItems: [SidebarMainItem]) {
-        let available = Set(visibleMainItems.map(\.sidebarItem))
+        let available = Set(Self.yatteeYItems)
         router.ensureSelectionIsAvailable(
             isAvailable: { item in
                 switch item {
-                case .channel, .playlist, .remotePlaylist, .mediaSource, .instance, .nowPlaying:
+                case .nowPlaying:
                     return true
                 default:
                     return available.contains(item)

@@ -48,29 +48,35 @@ struct CompactTabView: View {
 
         TabView(selection: tabSelection) {
             // Fixed: Home (first)
+            // Yattee Y: 推荐 / 订阅 / 我的 / 搜索 — fixed, the same on every device.
             Tab(value: SidebarItem.home) {
                 NavigationStack(path: router.path(for: .home)) {
                     HomeView()
                         .withNavigationDestinations()
                 }
             } label: {
-                Label(String(localized: "tabs.home"), systemImage: "house.fill")
+                Label(SidebarItem.home.title, systemImage: SidebarItem.home.systemImage)
             }
             .accessibilityIdentifier("tab.home")
 
-            // Dynamic tabs from settings (in the middle, SwiftUI auto-collapses overflow into More)
-            ForEach(visibleTabItems) { item in
-                Tab(value: Self.sidebarItem(for: item)) {
-                    NavigationStack(path: router.path(for: Self.sidebarItem(for: item))) {
-                        tabContent(for: item)
-                            .withNavigationDestinations()
-                    }
-                } label: {
-                    Label(item.localizedTitle, systemImage: item.icon)
+            Tab(value: SidebarItem.subscriptionsFeed) {
+                NavigationStack(path: router.path(for: .subscriptionsFeed)) {
+                    SubscriptionsView()
+                        .withNavigationDestinations()
                 }
+            } label: {
+                Label("订阅", systemImage: SidebarItem.subscriptionsFeed.systemImage)
             }
 
-            // Fixed: Search (last) - with role: .search
+            Tab(value: SidebarItem.mine) {
+                NavigationStack(path: router.path(for: .mine)) {
+                    MineView()
+                        .withNavigationDestinations()
+                }
+            } label: {
+                Label(SidebarItem.mine.title, systemImage: SidebarItem.mine.systemImage)
+            }
+
             Tab(value: SidebarItem.search, role: .search) {
                 NavigationStack(path: router.path(for: .search)) {
                     SearchView(searchText: $router.searchText)
@@ -91,9 +97,6 @@ struct CompactTabView: View {
         .onChange(of: router.selection) { _, _ in
             ensureSelectionIsAvailable()
         }
-        .onChange(of: visibleTabItems) { _, _ in
-            ensureSelectionIsAvailable()
-        }
     }
 
     // MARK: - Layout Mapping
@@ -105,7 +108,7 @@ struct CompactTabView: View {
     /// Sidebar-only selections (channels, playlists, sources) and tabs hidden
     /// by customization are remapped onto a tab that can host them.
     private func ensureSelectionIsAvailable() {
-        let available = Set([SidebarItem.home, .search] + visibleTabItems.map(Self.sidebarItem(for:)))
+        let available: Set<SidebarItem> = [.home, .subscriptionsFeed, .mine, .search]
         router.ensureSelectionIsAvailable(
             isAvailable: { available.contains($0) },
             instance: { id in appEnvironment?.instancesManager.enabledInstances.first { $0.id == id } }

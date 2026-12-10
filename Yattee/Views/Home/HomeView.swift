@@ -167,7 +167,7 @@ struct HomeView: View {
     private var chrome: some View {
         mainContent
         #if !os(tvOS)
-        .navigationTitle(String(localized: "tabs.home"))
+        .navigationTitle(appEnvironment?.instancesManager.enabledYatteeServerInstances.isEmpty == false ? "推荐" : String(localized: "tabs.home"))
         .navigationSubtitleIfAvailable(
             settingsManager?.incognitoModeEnabled == true
                 ? String(localized: "home.incognitoMode.subtitle")
@@ -515,32 +515,7 @@ struct HomeView: View {
             .animation(.snappy, value: YouTubePicks.shared.clipboardOffer)
         #endif
 
-        HomeChipsRow(chips: [
-            HomeChip(id: "continue", title: "继续观看", systemImage: "play.circle", count: continueWatchingCount) {
-                appEnvironment?.navigationCoordinator.navigate(to: .continueWatching)
-            },
-            HomeChip(id: "bookmarks", title: "书签", systemImage: "bookmark", count: bookmarksCount) {
-                appEnvironment?.navigationCoordinator.navigate(to: .bookmarks)
-            },
-            HomeChip(id: "history", title: "历史", systemImage: "clock") {
-                appEnvironment?.navigationCoordinator.navigate(to: .history)
-            },
-            HomeChip(id: "unspin", title: "unspin", systemImage: "scope", count: unspinActiveCount) {
-                showingUnspinReports = true
-            },
-            HomeChip(id: "transcripts", title: "文字稿", systemImage: "text.quote", count: transcriptActiveCount) {
-                showingTranscripts = true
-            },
-            HomeChip(id: "downloads", title: "下载", systemImage: "arrow.down.circle") {
-                appEnvironment?.navigationCoordinator.navigate(to: .downloads)
-            },
-            HomeChip(id: "openLink", title: "打开链接", systemImage: "link") {
-                presentAppSheet(.openLink(nil))
-            },
-            HomeChip(id: "remote", title: "遥控", systemImage: "dot.radiowaves.left.and.right") {
-                showingRemoteControl = true
-            },
-        ])
+        // Yattee Y: the shortcut chips moved to 我的 (and 打开链接 / 遥控 to 搜索).
 
         if !recentContinueWatching.isEmpty {
             continueWatchingSection
@@ -550,14 +525,6 @@ struct HomeView: View {
         YouTubePicksSection()
 
         RecommendedFeedSection(refreshToken: feedRefreshToken)
-            .sheet(isPresented: $showingUnspinReports, onDismiss: { Task { await refreshUnspinCount() } }) {
-                UnspinReportsView()
-            }
-            .task { await refreshUnspinCount() }
-            .sheet(isPresented: $showingTranscripts, onDismiss: { Task { await refreshTranscriptCount() } }) {
-                TranscriptJobsView()
-            }
-            .task { await refreshTranscriptCount() }
     }
 
     private func refreshTranscriptCount() async {

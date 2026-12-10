@@ -9,6 +9,9 @@ import SwiftUI
 
 struct SearchView: View {
     @Environment(\.appEnvironment) private var appEnvironment
+    @Environment(\.presentAppSheet) private var presentAppSheet
+    /// Yattee Y: 遥控 lives on the search page since the home chips went away.
+    @State private var showingRemoteDevices = false
     @Namespace private var sheetTransition
 
     /// Initial query for deep linking. When set, auto-executes search on appear.
@@ -675,7 +678,38 @@ struct SearchView: View {
         searchHistory.count > 5
     }
 
+    /// Yattee Y: 打开链接 / 遥控, moved here from the old home chips.
+    private var searchShortcuts: some View {
+        HStack(spacing: 12) {
+            Button {
+                UsageLog.shared.log("search_shortcut", ["item": "openLink"])
+                presentAppSheet(.openLink(nil))
+            } label: {
+                Label("打开链接", systemImage: "link")
+                    .frame(maxWidth: .infinity)
+            }
+            Button {
+                UsageLog.shared.log("search_shortcut", ["item": "remote"])
+                showingRemoteDevices = true
+            } label: {
+                Label("遥控", systemImage: "dot.radiowaves.left.and.right")
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        #if !os(tvOS)
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        #endif
+        .padding(.horizontal)
+        .padding(.top, 8)
+        .sheet(isPresented: $showingRemoteDevices) {
+            RemoteDevicesSheet()
+        }
+    }
+
     private var emptySearchView: some View {
+        VStack(spacing: 0) {
+        searchShortcuts
         Group {
             if searchHistory.isEmpty && recentChannels.isEmpty && recentPlaylists.isEmpty {
                 // Empty state with icon
@@ -930,6 +964,7 @@ struct SearchView: View {
                 }
                 .presentationCompactAdaptation(.sheet)
             }
+        }
         }
     }
 

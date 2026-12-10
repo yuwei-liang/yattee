@@ -43,6 +43,8 @@ enum SidebarItem: Hashable, Identifiable {
     case manageChannels
     case playlistsList
     case continueWatching
+    /// Yattee Y: 我的 — history, bookmarks, downloads, tools and settings in one tab.
+    case mine
 
     // MARK: - Identifiable
 
@@ -86,6 +88,8 @@ enum SidebarItem: Hashable, Identifiable {
             return "playlists-list"
         case .continueWatching:
             return "continue-watching"
+        case .mine:
+            return "mine"
         }
     }
 
@@ -94,7 +98,7 @@ enum SidebarItem: Hashable, Identifiable {
     var title: String {
         switch self {
         case .home:
-            return String(localized: "tabs.home")
+            return "推荐"
         case .search:
             return String(localized: "tabs.search")
         case .sources:
@@ -131,13 +135,15 @@ enum SidebarItem: Hashable, Identifiable {
             return String(localized: "home.playlists.title")
         case .continueWatching:
             return String(localized: "home.continueWatching.title")
+        case .mine:
+            return "我的"
         }
     }
 
     var systemImage: String {
         switch self {
         case .home:
-            return "house.fill"
+            return "sparkles"
         case .search:
             return "magnifyingglass"
         case .sources:
@@ -172,6 +178,8 @@ enum SidebarItem: Hashable, Identifiable {
             return "list.bullet.rectangle"
         case .continueWatching:
             return "play.circle"
+        case .mine:
+            return "person.crop.circle"
         }
     }
 
@@ -181,7 +189,7 @@ enum SidebarItem: Hashable, Identifiable {
     /// Returns nil for items that are root views (home, search) which don't push.
     func navigationDestination() -> NavigationDestination? {
         switch self {
-        case .home, .search, .sources, .settings, .nowPlaying, .openURL, .remoteControl:
+        case .home, .search, .sources, .settings, .nowPlaying, .openURL, .remoteControl, .mine:
             // These are root tabs, not push destinations
             return nil
         case .channel(let channelID, _, let source):
