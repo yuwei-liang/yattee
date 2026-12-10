@@ -29,6 +29,8 @@ struct WatchRatingBar: View {
         #if os(tvOS)
         .focusSection()
         .onAppear { focused = .fun }
+        // Menu button closes it without a rating.
+        .onExitCommand { rater.finish() }
         #endif
     }
 
@@ -40,6 +42,23 @@ struct WatchRatingBar: View {
                 Text("这条怎么样？").font(.headline)
                 Spacer()
                 Text(hint).font(.caption).foregroundStyle(.secondary)
+                #if !os(tvOS)
+                // Yattee Y: no opinion — close now without rating.
+                Button {
+                    UsageLog.shared.log("watch_rating_skip")
+                    rater.finish()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .background(.quaternary, in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("跳过")
+                .padding(.leading, 6)
+                #endif
             }
             chips
         }
@@ -52,6 +71,14 @@ struct WatchRatingBar: View {
             ForEach(WatchRater.Rating.allCases) { rating in
                 Button { rater.toggle(rating) } label: { chipLabel(rating) }
                     .focused($focused, equals: rating)
+            }
+            Spacer(minLength: 0)
+            Button {
+                UsageLog.shared.log("watch_rating_skip")
+                rater.finish()
+            } label: {
+                Label("跳过", systemImage: "xmark")
+                    .foregroundStyle(.secondary)
             }
         }
         #else
@@ -124,9 +151,9 @@ struct WatchRatingBar: View {
 
     private var hint: String {
         #if os(tvOS)
-        "左右选，按下确认 · 不选也行"
+        "左右选，按下确认 · 按返回键跳过"
         #else
-        "可多选 · 不选也行"
+        "可多选"
         #endif
     }
 

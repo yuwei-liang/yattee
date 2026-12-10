@@ -681,7 +681,7 @@ struct VideoContextMenuView: View {
                 }
                 #endif
                 Button {
-                    Task { await DiagnosticsSender.send(appEnvironment) }
+                    DiagnosticsSender.ask(appEnvironment)
                 } label: {
                     Label("发日志给 Claude", systemImage: "ladybug")
                 }

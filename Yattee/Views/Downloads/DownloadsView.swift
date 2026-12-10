@@ -205,7 +205,7 @@ struct DownloadsView: View {
 
     private func sendLogs() async {
         guard let appEnvironment else { return }
-        await DiagnosticsSender.send(appEnvironment)
+        DiagnosticsSender.ask(appEnvironment)
     }
 
     @ViewBuilder

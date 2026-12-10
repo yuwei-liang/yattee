@@ -10,8 +10,15 @@ import SwiftUI
 
 @MainActor
 enum DiagnosticsSender {
-    static func send(_ appEnvironment: AppEnvironment) async {
-        UsageLog.shared.log("send_logs", UsageLog.shared.location())
+    /// Asks what happened (quick tags + optional text), then sends.
+    static func ask(_ appEnvironment: AppEnvironment) {
+        SendLogsPrompt.present { note in
+            Task { await send(appEnvironment, note: note) }
+        }
+    }
+
+    static func send(_ appEnvironment: AppEnvironment, note: String = "") async {
+        UsageLog.shared.log("send_logs", UsageLog.shared.location().merging(["note": String(note.prefix(120))]) { a, _ in a })
         guard let server = appEnvironment.instancesManager.enabledYatteeServerInstances.first else {
             appEnvironment.toastManager.show(
                 category: .error, title: "日志没发出去", subtitle: "没有可用的 Yattee 服务器。",
@@ -29,7 +36,7 @@ enum DiagnosticsSender {
         #endif
         do {
             try await appEnvironment.contentService.uploadDiagnostics(
-                logs: LoggingService.shared.exportLogs(), device: device, version: version, instance: server)
+                logs: LoggingService.shared.exportLogs(), device: device, version: version, note: note, instance: server)
             appEnvironment.toastManager.show(
                 category: .success, title: "日志已发送", subtitle: "存到了 \(server.displayName)",
                 icon: "checkmark.circle", iconColor: .green)

@@ -209,7 +209,7 @@ struct TVDetailsPanel: View {
             // Yattee Y: report a playback problem straight from the player.
             if let appEnvironment {
                 Button {
-                    Task { await DiagnosticsSender.send(appEnvironment) }
+                    DiagnosticsSender.ask(appEnvironment)
                 } label: {
                     Label("发日志", systemImage: "ladybug")
                         .font(.callout)

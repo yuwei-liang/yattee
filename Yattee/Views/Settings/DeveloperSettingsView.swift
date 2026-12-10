@@ -100,7 +100,7 @@ struct DeveloperSettingsView: View {
                 // Yattee Y: one press sends the log to the home server for debugging.
                 Button {
                     if let appEnvironment {
-                        Task { await DiagnosticsSender.send(appEnvironment) }
+                        DiagnosticsSender.ask(appEnvironment)
                     }
                 } label: {
                     Label("发日志给 Claude", systemImage: "ladybug")
