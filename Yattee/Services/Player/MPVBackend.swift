@@ -1113,19 +1113,27 @@ final class MPVBackend: PlayerBackend {
 
         LoggingService.shared.info("MPV: Re-enabling video decoding at \(String(format: "%.2f", currentTime))s", category: .mpv)
         mpvClient?.setProperty("vid", "auto")
-        // Video re-enabled live starts behind the audio (see
-        // handlePlayerSheetVisibility); an exact seek to the current position
-        // restarts both in sync.
-        mpvClient?.seekAsync(to: currentTime, mode: "absolute+exact")
-
-        // Report how well audio and video line up once playback settles
+        // Yattee Y: no seek here. An exact seek flushes the audio too, which is
+        // the audible cut + frozen frame users hear when coming back to the app.
+        // mpv 0.41 re-reads the video from its demuxer cache on its own (no
+        // playback restart) and starts ~0.3s off, closing the gap within a
+        // couple of seconds. Only if it is still badly off do we pay for the seek.
+        let resumeTime = currentTime
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(3))
-            guard let client = self?.mpvClient else { return }
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard let self, let client = self.mpvClient else { return }
+            let early = await client.getDoubleAsync("avsync")
+            if let early, abs(early) > 0.5 {
+                LoggingService.shared.info(
+                    "MPV: avsync \(String(format: "%.3f", early))s after background - resyncing with exact seek",
+                    category: .mpv)
+                client.seekAsync(to: self.currentTime, mode: "absolute+exact")
+            }
+            try? await Task.sleep(for: .milliseconds(1500))
             let avsync = await client.getDoubleAsync("avsync")
             let drops = await client.getDoubleAsync("frame-drop-count")
             LoggingService.shared.info(
-                "MPV: Video resynced after background - avsync=\(avsync.map { String(format: "%.3f", $0) } ?? "n/a")s, dropped=\(drops.map { String(Int($0)) } ?? "n/a")",
+                "MPV: Video resynced after background (from \(String(format: "%.2f", resumeTime))s) - early avsync=\(early.map { String(format: "%.3f", $0) } ?? "n/a")s, now avsync=\(avsync.map { String(format: "%.3f", $0) } ?? "n/a")s, dropped=\(drops.map { String(Int($0)) } ?? "n/a")",
                 category: .mpv
             )
         }
