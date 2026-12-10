@@ -215,6 +215,10 @@ final class SubscriptionService {
         do {
             try await provider.subscribe(to: channel)
             postChangeNotification(for: context)
+            // Yattee Y: mirror local subscriptions to the linked YouTube account
+            if context.isLocal {
+                YouTubeSubSync.shared.mirrorSubscribe(channelID: channel.id.channelID, name: channel.name)
+            }
             LoggingService.shared.info(
                 "Subscribed to \(channel.name) via \(context)",
                 category: .general
@@ -255,6 +259,9 @@ final class SubscriptionService {
         do {
             try await provider.unsubscribe(from: channelID)
             postChangeNotification(for: context)
+            if context.isLocal {
+                YouTubeSubSync.shared.mirrorUnsubscribe(channelID: channelID)
+            }
             LoggingService.shared.info(
                 "Unsubscribed from \(channelID) via \(context)",
                 category: .general

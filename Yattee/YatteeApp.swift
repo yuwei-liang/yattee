@@ -283,6 +283,7 @@ struct YatteeApp: App {
             LoggingService.shared.logCloudKit("[ScenePhase] Transition to: \(newPhase)")
             UsageLog.shared.log("app", ["phase": "\(newPhase)"])
             if newPhase != .active { Task { await UsageLog.shared.flush() } }
+            if newPhase == .active { Task { await YouTubeSubSync.shared.sync() } }
 
             // Handle background playback
             appEnvironment.playerService.handleScenePhase(newPhase)
@@ -326,6 +327,7 @@ struct YatteeApp: App {
             LoggingService.shared.logCloudKit("[ScenePhase] Transition to: \(newPhase)")
             UsageLog.shared.log("app", ["phase": "\(newPhase)"])
             if newPhase != .active { Task { await UsageLog.shared.flush() } }
+            if newPhase == .active { Task { await YouTubeSubSync.shared.sync() } }
 
             // Handle background playback
             appEnvironment.playerService.handleScenePhase(newPhase)

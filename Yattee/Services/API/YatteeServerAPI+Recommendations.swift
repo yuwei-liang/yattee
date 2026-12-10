@@ -342,3 +342,58 @@ extension ContentService {
         try await yatteeServerAPI(for: instance).requestTranscript(videoID: videoID, title: title, instance: instance)
     }
 }
+
+// MARK: - YouTube subscription sync (official YouTube Data API on the server)
+
+struct YouTubeSubEvent: Decodable, Sendable {
+    let seq: Int
+    let op: String
+    let channelId: String
+    let title: String?
+}
+
+struct YouTubeSubChannel: Decodable, Sendable {
+    let channelId: String
+    let title: String?
+}
+
+struct YouTubeSubChanges: Decodable, Sendable {
+    let events: [YouTubeSubEvent]
+    let cursor: Int
+    let channels: [YouTubeSubChannel]
+}
+
+private struct YouTubeSubscribeBody: Encodable, Sendable {
+    let channelId: String
+    let title: String?
+}
+
+extension YatteeServerAPI {
+    func youTubeSubChanges(cursor: Int, instance: Instance) async throws -> YouTubeSubChanges {
+        try await httpClient.fetch(
+            GenericEndpoint.get("/api/v1/google/subscriptions/changes", query: ["cursor": String(cursor)]), baseURL: instance.url)
+    }
+
+    func youTubeSubscribe(channelID: String, title: String?, instance: Instance) async throws {
+        let _: OKResponse = try await httpClient.fetch(
+            GenericEndpoint.post("/api/v1/google/subscriptions", body: YouTubeSubscribeBody(channelId: channelID, title: title)),
+            baseURL: instance.url)
+    }
+
+    func youTubeUnsubscribe(channelID: String, instance: Instance) async throws {
+        let _: OKResponse = try await httpClient.fetch(
+            GenericEndpoint.delete("/api/v1/google/subscriptions/\(channelID)"), baseURL: instance.url)
+    }
+}
+
+extension ContentService {
+    func youTubeSubChanges(cursor: Int, instance: Instance) async throws -> YouTubeSubChanges {
+        try await yatteeServerAPI(for: instance).youTubeSubChanges(cursor: cursor, instance: instance)
+    }
+    func youTubeSubscribe(channelID: String, title: String?, instance: Instance) async throws {
+        try await yatteeServerAPI(for: instance).youTubeSubscribe(channelID: channelID, title: title, instance: instance)
+    }
+    func youTubeUnsubscribe(channelID: String, instance: Instance) async throws {
+        try await yatteeServerAPI(for: instance).youTubeUnsubscribe(channelID: channelID, instance: instance)
+    }
+}
