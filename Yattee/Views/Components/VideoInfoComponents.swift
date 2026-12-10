@@ -124,6 +124,24 @@ struct VideoChannelRow: View {
 
             Spacer()
 
+            #if os(iOS)
+            // Yattee Y: one tap into driving mode, in portrait too.
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                Button {
+                    UsageLog.shared.log("menu", ["item": "drivingMode", "context": "infoRow"])
+                    DrivingMode.shared.isOn = true
+                } label: {
+                    Image(systemName: "car.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(accentColor)
+                        .frame(width: 36, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("开车模式")
+            }
+            #endif
+
             #if !os(tvOS)
             VideoContextMenuView(
                 video: video,

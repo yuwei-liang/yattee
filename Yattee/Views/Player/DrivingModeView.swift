@@ -59,73 +59,104 @@ struct DrivingModeView: View {
     // MARK: - Controls
 
     private var controls: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button {
-                    DrivingMode.shared.isOn = false
-                } label: {
-                    Label("退出", systemImage: "xmark")
-                        .font(.title3.weight(.semibold))
-                        .padding(.horizontal, 18).padding(.vertical, 12)
-                        .background(.white.opacity(0.15), in: Capsule())
-                }
-                Spacer()
-                Button {
-                    goDark()
-                } label: {
-                    Label("黑屏", systemImage: "moon.fill")
-                        .font(.title3.weight(.semibold))
-                        .padding(.horizontal, 18).padding(.vertical, 12)
-                        .background(.white.opacity(0.15), in: Capsule())
+        GeometryReader { geo in
+            let landscape = geo.size.width > geo.size.height
+            VStack(spacing: 0) {
+                topBar
+                if landscape {
+                    // Wide: title up top, then the three buttons side by side.
+                    titleBlock(lines: 1)
+                        .padding(.top, 4)
+                    HStack(spacing: 16) {
+                        previousButton
+                        playPauseButton(size: min(geo.size.height * 0.55, 220))
+                        nextButton
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .frame(maxHeight: .infinity)
+                } else {
+                    Spacer(minLength: 12)
+                    titleBlock(lines: 3)
+                    Spacer(minLength: 12)
+                    playPauseButton(size: min(geo.size.width * 0.55, 220))
+                    Spacer(minLength: 12)
+                    HStack(spacing: 16) {
+                        previousButton
+                        nextButton
+                    }
+                    .frame(height: min(150, geo.size.height * 0.2))
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 24)
                 }
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-
-            Spacer(minLength: 16)
-
-            VStack(spacing: 6) {
-                Text(state?.currentVideo?.title ?? "")
-                    .font(.title2.weight(.bold))
-                    .lineLimit(3)
-                Text(state?.currentVideo?.author.name ?? "")
-                    .font(.title3)
-                    .foregroundStyle(.white.opacity(0.6))
-                    .lineLimit(1)
-            }
-            .multilineTextAlignment(.center)
-            .foregroundStyle(.white)
-            .padding(.horizontal, 24)
-
-            Spacer(minLength: 16)
-
-            bigButton(icon: isLoading ? "hourglass" : (isPlaying ? "pause.fill" : "play.fill"),
-                      size: 200, tint: .white.opacity(0.22)) {
-                playerService?.togglePlayPause()
-                UsageLog.shared.log("driving_button", ["button": "playPause"])
-            }
-
-            Spacer(minLength: 16)
-
-            HStack(spacing: 16) {
-                bigButton(icon: "backward.end.fill", size: nil, tint: .white.opacity(0.14), bump: previousBump) {
-                    previousBump += 1
-                    UsageLog.shared.log("driving_button", ["button": "previous"])
-                    Task { await playerService?.playPrevious() }
-                }
-                bigButton(icon: "forward.end.fill", size: nil, tint: .white.opacity(0.14), bump: nextBump) {
-                    nextBump += 1
-                    UsageLog.shared.log("driving_button", ["button": "next"])
-                    Task { await playerService?.playNext() }
-                }
-                .disabled(state?.canPlayNext != true)
-                .opacity(state?.canPlayNext == true ? 1 : 0.35)
-            }
-            .frame(height: 150)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 24)
         }
+    }
+
+    private var topBar: some View {
+        HStack {
+            Button {
+                DrivingMode.shared.isOn = false
+            } label: {
+                Label("退出", systemImage: "xmark")
+                    .font(.title3.weight(.semibold))
+                    .padding(.horizontal, 18).padding(.vertical, 12)
+                    .background(.white.opacity(0.15), in: Capsule())
+            }
+            Spacer()
+            Button {
+                goDark()
+            } label: {
+                Label("黑屏", systemImage: "moon.fill")
+                    .font(.title3.weight(.semibold))
+                    .padding(.horizontal, 18).padding(.vertical, 12)
+                    .background(.white.opacity(0.15), in: Capsule())
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+    }
+
+    private func titleBlock(lines: Int) -> some View {
+        VStack(spacing: 4) {
+            Text(state?.currentVideo?.title ?? "")
+                .font(.title2.weight(.bold))
+                .lineLimit(lines)
+            Text(state?.currentVideo?.author.name ?? "")
+                .font(.title3)
+                .foregroundStyle(.white.opacity(0.6))
+                .lineLimit(1)
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 24)
+    }
+
+    private func playPauseButton(size: CGFloat) -> some View {
+        bigButton(icon: isLoading ? "hourglass" : (isPlaying ? "pause.fill" : "play.fill"),
+                  size: size, tint: .white.opacity(0.22)) {
+            playerService?.togglePlayPause()
+            UsageLog.shared.log("driving_button", ["button": "playPause"])
+        }
+    }
+
+    private var previousButton: some View {
+        bigButton(icon: "backward.end.fill", size: nil, tint: .white.opacity(0.14), bump: previousBump) {
+            previousBump += 1
+            UsageLog.shared.log("driving_button", ["button": "previous"])
+            Task { await playerService?.playPrevious() }
+        }
+    }
+
+    private var nextButton: some View {
+        bigButton(icon: "forward.end.fill", size: nil, tint: .white.opacity(0.14), bump: nextBump) {
+            nextBump += 1
+            UsageLog.shared.log("driving_button", ["button": "next"])
+            Task { await playerService?.playNext() }
+        }
+        .disabled(state?.canPlayNext != true)
+        .opacity(state?.canPlayNext == true ? 1 : 0.35)
     }
 
     private func bigButton(icon: String, size: CGFloat?, tint: Color, bump: Int = 0,
@@ -138,7 +169,7 @@ struct DrivingModeView: View {
                     RoundedRectangle(cornerRadius: 28).fill(tint)
                 }
                 Image(systemName: icon)
-                    .font(.system(size: size == nil ? 64 : 84, weight: .bold))
+                    .font(.system(size: size.map { $0 * 0.4 } ?? 64, weight: .bold))
                     .foregroundStyle(.white)
                     .symbolEffect(.bounce, value: bump)
                     .contentTransition(.symbolEffect(.replace))
