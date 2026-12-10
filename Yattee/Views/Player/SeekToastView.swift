@@ -65,7 +65,7 @@ struct SeekToastView: View {
                 .scaleEffect(toast.isVisible ? 1 : 0.9)
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 .animation(.spring(duration: 0.2), value: toast.bump)
-                .offset(x: forward ? 70 : -70, y: -90)
+                .offset(y: -70)
             }
         }
         .allowsHitTesting(false)

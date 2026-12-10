@@ -1038,6 +1038,9 @@ struct ControlsSectionRenderer: View {
 
         Button {
             seekTapCount += 1
+            #if os(iOS)
+            SeekToast.shared.add(settings.direction == .forward ? settings.seconds : -settings.seconds)
+            #endif
             Task {
                 if settings.direction == .forward {
                     await actions.onSeekForward?(TimeInterval(settings.seconds))

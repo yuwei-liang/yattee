@@ -233,6 +233,10 @@ struct PlayerControlsView: View {
                 StallCardView(playerState: playerState)
                     .offset(y: shouldShowControls ? min(80, geometry.size.height * 0.28) : 0)
 
+                // Yattee Y: "+10s" readout for the seek buttons.
+                SeekToastView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
                 // Gesture feedback overlays
                 gestureFeedbackLayer(geometry: geometry)
             }
