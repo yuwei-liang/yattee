@@ -21,9 +21,10 @@ AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKey
 
 case "$PLATFORM" in
   ios)   DEST='generic/platform=iOS';   SIGN=() ;;
-  # Locally the Mac app's entitlements (iCloud) need a profile; automatic signing gets one.
+  # Locally the Mac and TV apps' entitlements (iCloud) need a profile; automatic signing gets
+  # one (tvOS needs a registered Apple TV for that: Yuwei's was paired 2026-12-11).
   macos) DEST='generic/platform=macOS'; SIGN=() ;;
-  tvos)  DEST='generic/platform=tvOS';  SIGN=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= AD_HOC_CODE_SIGNING_ALLOWED=YES) ;;
+  tvos)  DEST='generic/platform=tvOS';  SIGN=() ;;
   *) echo "unknown platform $PLATFORM"; exit 2 ;;
 esac
 
