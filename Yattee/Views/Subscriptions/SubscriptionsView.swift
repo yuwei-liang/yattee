@@ -363,6 +363,29 @@ struct SubscriptionsView: View {
     }
 
     /// Subscriptions sorted by most recent video upload date.
+    /// Yattee Y: the filter strip shows only channels with videos in the loaded
+    /// feed, newest first, capped — a non-lazy strip of every subscription (731
+    /// after the YouTube import) laid out twice by ViewThatFits made the tab and
+    /// the whole app stutter. The full list stays in 订阅的频道.
+    private static let stripLimit = 40
+
+    private var stripSubscriptions: [Subscription] {
+        var latest: [String: Date] = [:]
+        for video in feedCache.videos {
+            let date = video.publishedAt ?? .distantPast
+            if date > (latest[video.author.id] ?? .distantPast) { latest[video.author.id] = date }
+        }
+        var chosen = subscriptions.filter { latest[$0.channelID] != nil }
+        chosen.sort { (latest[$0.channelID] ?? .distantPast) > (latest[$1.channelID] ?? .distantPast) }
+        var result = Array(chosen.prefix(Self.stripLimit))
+        // Keep the selected channel visible even when it fell outside the cap.
+        if let selectedChannelID, !result.contains(where: { $0.channelID == selectedChannelID }),
+           let selected = subscriptions.first(where: { $0.channelID == selectedChannelID }) {
+            result.insert(selected, at: 0)
+        }
+        return result
+    }
+
     private var sortedSubscriptions: [Subscription] {
         var latestVideoDate: [String: Date] = [:]
         for video in feedCache.videos {
@@ -943,7 +966,7 @@ struct SubscriptionsView: View {
 
     /// One filter chip per channel, laid out by the caller.
     private func channelChips(avatarSize: CGFloat) -> some View {
-        ForEach(sortedSubscriptions, id: \.channelID) { subscription in
+        ForEach(stripSubscriptions, id: \.channelID) { subscription in
             ChannelFilterChip(
                 channelID: subscription.channelID,
                 name: subscription.name,

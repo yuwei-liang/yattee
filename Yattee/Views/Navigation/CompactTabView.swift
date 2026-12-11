@@ -48,7 +48,7 @@ struct CompactTabView: View {
 
         TabView(selection: tabSelection) {
             // Fixed: Home (first)
-            // Yattee Y: 推荐 / 订阅 / 我的 / 搜索 — fixed, the same on every device.
+            // Yattee Y: 推荐 / 我的 / 搜索 — fixed, the same on every device.
             Tab(value: SidebarItem.home) {
                 NavigationStack(path: router.path(for: .home)) {
                     HomeView()
@@ -58,15 +58,6 @@ struct CompactTabView: View {
                 Label(SidebarItem.home.title, systemImage: SidebarItem.home.systemImage)
             }
             .accessibilityIdentifier("tab.home")
-
-            Tab(value: SidebarItem.subscriptionsFeed) {
-                NavigationStack(path: router.path(for: .subscriptionsFeed)) {
-                    SubscriptionsView()
-                        .withNavigationDestinations()
-                }
-            } label: {
-                Label("订阅", systemImage: SidebarItem.subscriptionsFeed.systemImage)
-            }
 
             Tab(value: SidebarItem.mine) {
                 NavigationStack(path: router.path(for: .mine)) {
@@ -108,7 +99,7 @@ struct CompactTabView: View {
     /// Sidebar-only selections (channels, playlists, sources) and tabs hidden
     /// by customization are remapped onto a tab that can host them.
     private func ensureSelectionIsAvailable() {
-        let available: Set<SidebarItem> = [.home, .subscriptionsFeed, .mine, .search]
+        let available: Set<SidebarItem> = [.home, .mine, .search]
         router.ensureSelectionIsAvailable(
             isAvailable: { available.contains($0) },
             instance: { id in appEnvironment?.instancesManager.enabledInstances.first { $0.id == id } }

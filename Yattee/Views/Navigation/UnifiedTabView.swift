@@ -185,7 +185,7 @@ struct UnifiedTabView: View {
             set: { if let item = $0 { router.tap(item) } }
         )
 
-        // Yattee Y: 搜索 / 推荐 / 订阅 / 我的 — the same four as the iPhone tab bar.
+        // Yattee Y: 搜索 / 推荐 / 我的 — the same four as the iPhone tab bar.
         return List(selection: selection) {
             ForEach(Self.yatteeYItems, id: \.self) { item in
                 NavigationLink(value: item) {
@@ -407,10 +407,9 @@ struct UnifiedTabView: View {
             }
         }
 
-        // Yattee Y: 搜索 / 推荐 / 订阅 / 我的 — the same four as the iPhone tab bar.
+        // Yattee Y: 搜索 / 推荐 / 我的 — the same four as the iPhone tab bar.
         mainTab(for: .search)
         mainTab(for: .home)
-        mainTab(for: .subscriptions)
         Tab(value: SidebarItem.mine) {
             NavigationStack(path: router.path(for: .mine)) {
                 MineView()
@@ -635,7 +634,7 @@ extension UnifiedTabView {
 
     /// Main items hidden from the sidebar by customization (or selected in the
     /// tab bar layout) are remapped onto a row that can host them.
-    static let yatteeYItems: [SidebarItem] = [.search, .home, .subscriptionsFeed, .mine]
+    static let yatteeYItems: [SidebarItem] = [.search, .home, .mine]
 
     func ensureSelectionIsAvailable(visibleMainItems: [SidebarMainItem]) {
         let available = Set(Self.yatteeYItems)
