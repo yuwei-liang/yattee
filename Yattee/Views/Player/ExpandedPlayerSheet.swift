@@ -378,9 +378,7 @@ struct ExpandedPlayerSheet: View {
                         Color.black
                             .ignoresSafeArea(.all)
                             .overlay {
-                                ProgressView()
-                                    .tint(.white)
-                                    .controlSize(.large)
+                                PlayerLoadingSpinner()
                             }
                     }
                 } else {

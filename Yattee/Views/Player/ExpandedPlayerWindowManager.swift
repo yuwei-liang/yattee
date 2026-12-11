@@ -1204,9 +1204,7 @@ private struct ExpandedPlayerWindowRoot: View {
                     )
                 )
             } else {
-                ProgressView()
-                    .controlSize(.large)
-                    .tint(.white)
+                PlayerLoadingSpinner()
             }
         }
         .ignoresSafeArea()

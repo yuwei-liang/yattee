@@ -36,6 +36,28 @@ struct CompactLabel: View {
     }
 }
 
+// MARK: - Loading Spinner
+
+/// The player's loading spinner. On macOS `.tint` doesn't recolor the
+/// indeterminate spinner, so it stayed dark grey on dark thumbnails; force the
+/// dark appearance (light spokes) and set it on a dark disc so it reads on any
+/// frame.
+struct PlayerLoadingSpinner: View {
+    var body: some View {
+        #if os(macOS)
+        ProgressView()
+            .controlSize(.large)
+            .environment(\.colorScheme, .dark)
+            .padding(14)
+            .background(.black.opacity(0.6), in: Circle())
+        #else
+        ProgressView()
+            .tint(.white)
+            .controlSize(.large)
+        #endif
+    }
+}
+
 // MARK: - Loading Overlay View
 
 /// An overlay view shown while video is loading.
@@ -51,9 +73,7 @@ struct LoadingOverlayView: View {
                 CircularBufferProgress(progress: progress)
             } else {
                 // Indeterminate spinner
-                ProgressView()
-                    .tint(.white)
-                    .controlSize(.large)
+                PlayerLoadingSpinner()
             }
         }
     }

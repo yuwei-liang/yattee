@@ -810,9 +810,7 @@ extension ExpandedPlayerSheet {
 
                 // Fallback when no video is set
                 if playerState?.currentVideo == nil {
-                    ProgressView()
-                        .tint(.white)
-                        .controlSize(.large)
+                    PlayerLoadingSpinner()
                 }
             }
             .frame(width: safeVideoWidth, height: safeVideoHeight)
