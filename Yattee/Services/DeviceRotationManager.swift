@@ -252,6 +252,47 @@ final class DeviceRotationManager {
         }
     }
 
+    // MARK: - Yattee Y: back to portrait after the player closes
+
+    private var isWatchingForPortraitReturn = false
+    private var portraitReturnTimeout: Task<Void, Never>?
+
+    /// The player was closed while the screen was landscape and the phone wasn't
+    /// upright, so the browsing UI stayed landscape. Only the player watches the
+    /// accelerometer, and with the system rotation lock on nothing else turns the
+    /// UI back, so it stayed stuck sideways (2026-12-11). Keep watching until the
+    /// phone is held upright, rotate once, then stop; give up after 10 minutes.
+    func returnToPortraitWhenUpright(_ rotate: @escaping () -> Void) {
+        onLandscapeDetected = nil
+        onLandscapeOrientationChanged = nil
+        isOrientationLocked = nil
+        onPortraitDetected = { [weak self] in
+            guard let self, self.isWatchingForPortraitReturn else { return }
+            rotate()
+            self.cancelPortraitReturn()
+            self.stopMonitoring()
+        }
+        startMonitoring()
+        isWatchingForPortraitReturn = true
+        portraitReturnTimeout?.cancel()
+        portraitReturnTimeout = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(600))
+            guard let self, !Task.isCancelled, self.isWatchingForPortraitReturn else { return }
+            self.cancelPortraitReturn()
+            self.stopMonitoring()
+        }
+    }
+
+    /// Ends a pending `returnToPortraitWhenUpright`; the player calls this when it
+    /// takes over the accelerometer again.
+    func cancelPortraitReturn() {
+        guard isWatchingForPortraitReturn else { return }
+        isWatchingForPortraitReturn = false
+        portraitReturnTimeout?.cancel()
+        portraitReturnTimeout = nil
+        onPortraitDetected = nil
+    }
+
     /// Check if device is currently in portrait orientation
     var isPortrait: Bool {
         detectedOrientation == .portrait || detectedOrientation == .portraitUpsideDown

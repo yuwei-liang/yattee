@@ -7,6 +7,9 @@
 
 import Foundation
 import SwiftData
+#if os(iOS)
+import UIKit
+#endif
 
 /// Represents a watched video entry in the user's history.
 @Model
@@ -74,6 +77,21 @@ final class WatchEntry {
     /// When this entry was last updated.
     var updatedAt: Date = Date()
 
+    /// Yattee Y: kind of device that last played it ("iPhone", "iPad", "Mac",
+    /// "Apple TV"); nil for entries saved before this existed.
+    var lastDevice: String?
+
+    /// The kind of device this app is running on, as stored in `lastDevice`.
+    static var currentDeviceKind: String {
+        #if os(macOS)
+        return "Mac"
+        #elseif os(tvOS)
+        return "Apple TV"
+        #else
+        return UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        #endif
+    }
+
     // MARK: - Initialization
 
     init(
@@ -110,6 +128,7 @@ final class WatchEntry {
         self.isLive = isLive
         self.createdAt = Date()
         self.updatedAt = Date()
+        self.lastDevice = Self.currentDeviceKind
     }
 
     // MARK: - Computed Properties
@@ -186,6 +205,7 @@ final class WatchEntry {
     func updateProgress(seconds: TimeInterval, duration: TimeInterval? = nil) {
         watchedSeconds = seconds
         updatedAt = Date()
+        lastDevice = Self.currentDeviceKind
 
         // Update duration if it was 0 and a valid duration is now known
         if self.duration == 0, let newDuration = duration, newDuration > 0 {
@@ -216,6 +236,7 @@ final class WatchEntry {
         isFinished = false
         finishedAt = nil
         updatedAt = Date()
+        lastDevice = Self.currentDeviceKind
     }
 
     /// Marks the video as finished.

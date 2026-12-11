@@ -124,6 +124,7 @@ extension ExpandedPlayerSheet {
 
         MPVLogging.log("setupRotationMonitoring: starting")
         let rotationManager = DeviceRotationManager.shared
+        rotationManager.cancelPortraitReturn()
 
         // Set up callback for landscape detection (request landscape rotation)
         rotationManager.onLandscapeDetected = { [weak appEnvironment] in

@@ -154,6 +154,7 @@ final class CloudKitRecordMapper {
         record["isFinished"] = (watchEntry.isFinished ? 1 : 0) as CKRecordValue
         record["finishedAt"] = watchEntry.finishedAt as CKRecordValue?
         record["isLive"] = (watchEntry.isLive ? 1 : 0) as CKRecordValue
+        record["lastDevice"] = watchEntry.lastDevice as CKRecordValue?
 
         // Timestamps
         record["createdAt"] = watchEntry.createdAt as CKRecordValue
@@ -233,6 +234,8 @@ final class CloudKitRecordMapper {
         // Optional field - records written before this field existed default to false,
         // so it is read leniently rather than bumping the schema version.
         watchEntry.isLive = (record["isLive"] as? Int64) == 1
+        // Same lenient read: older records have no device.
+        watchEntry.lastDevice = record["lastDevice"] as? String
 
         return watchEntry
     }

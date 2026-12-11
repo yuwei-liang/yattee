@@ -516,6 +516,15 @@ struct HistoryListView: View {
             },
             content: {
                 ForEach(Array(filteredRows.enumerated()), id: \.element.id) { index, row in
+                    if let day = dayHeader(at: index) {
+                        Text(day)
+                            .font(.headline)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            .padding(.top, index == 0 ? 0 : 16)
+                            .padding(.bottom, 4)
+                    }
                     VideoListRow(
                         isLast: index == filteredRows.count - 1,
                         rowStyle: rowStyle,
@@ -617,11 +626,41 @@ struct HistoryListView: View {
         return actions
     }
 
-    /// How much of the video is left, when a local entry knows.
+    /// Yattee Y: when and on which device it was last played, then how much is
+    /// left — "14:32 · Apple TV · 剩 23:40". Only rows with a local entry know.
     private func remainingMetadata(for row: HistoryRow) -> String? {
-        guard let entry = row.entry, !entry.isFinished, !entry.isLive else { return nil }
-        return String(localized: "home.history.remaining \(entry.remainingTime)")
+        guard let entry = row.entry else { return nil }
+        var parts = [Self.timeFormatter.string(from: entry.updatedAt)]
+        if let device = entry.lastDevice { parts.append(device) }
+        if !entry.isFinished, !entry.isLive { parts.append("剩 \(entry.remainingTime)") }
+        return parts.joined(separator: " · ")
     }
+
+    /// Yattee Y: a 今天 / 昨天 / 12月9日 周二 header above the first row of each
+    /// day. Rows come newest first; rows without a local entry (server-only)
+    /// have no date and stay under the header above them.
+    private func dayHeader(at index: Int) -> String? {
+        guard let date = filteredRows[index].entry?.updatedAt else { return nil }
+        let calendar = Calendar.current
+        let previous = filteredRows[..<index].last(where: { $0.entry != nil })?.entry?.updatedAt
+        if let previous, calendar.isDate(previous, inSameDayAs: date) { return nil }
+        if calendar.isDateInToday(date) { return "今天" }
+        if calendar.isDateInYesterday(date) { return "昨天" }
+        return Self.dayFormatter.string(from: date)
+    }
+
+    private static let timeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f
+    }()
+
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.setLocalizedDateFormatFromTemplate("MMMd EEE")
+        return f
+    }()
 
     // MARK: - Grid Layout
 

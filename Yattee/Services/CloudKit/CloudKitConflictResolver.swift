@@ -83,11 +83,13 @@ actor CloudKitConflictResolver {
             resolved["isFinished"] = (localFinished ? 1 : 0) as CKRecordValue
             resolved["finishedAt"] = local["finishedAt"]
             resolved["isLive"] = local["isLive"]
+            resolved["lastDevice"] = local["lastDevice"]
         } else {
             resolved["watchedSeconds"] = serverSeconds as CKRecordValue
             resolved["isFinished"] = (serverFinished ? 1 : 0) as CKRecordValue
             resolved["finishedAt"] = server["finishedAt"]
             resolved["isLive"] = server["isLive"]
+            resolved["lastDevice"] = server["lastDevice"]
         }
         
         // Use most recent updatedAt

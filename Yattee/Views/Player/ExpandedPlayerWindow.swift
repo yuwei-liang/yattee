@@ -1352,6 +1352,24 @@ final class ExpandedPlayerWindowManager {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                         OrientationManager.shared.unlock()
                     }
+                } else if isScreenLandscape {
+                    // Yattee Y: the phone isn't upright yet (held sideways or lying
+                    // flat). Rotate back once it is. Start after the player sheet's
+                    // own teardown has stopped its accelerometer monitoring.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak windowScene] in
+                        guard let windowScene,
+                              windowScene.screen.bounds.width > windowScene.screen.bounds.height else { return }
+                        LoggingService.shared.logPlayer("[ExpandedPlayerWindowManager] Watching for upright phone to return to portrait")
+                        DeviceRotationManager.shared.returnToPortraitWhenUpright { [weak windowScene] in
+                            guard let windowScene else { return }
+                            LoggingService.shared.logPlayer("[ExpandedPlayerWindowManager] Phone upright after dismiss - rotating to portrait")
+                            OrientationManager.shared.lock(to: .portrait)
+                            windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                                OrientationManager.shared.unlock()
+                            }
+                        }
+                    }
                 }
             }
 

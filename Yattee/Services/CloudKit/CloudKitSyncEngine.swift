@@ -2752,6 +2752,7 @@ extension CloudKitSyncEngine: CKSyncEngineDelegate {
                     existing.isFinished = resolvedEntry.isFinished
                     existing.finishedAt = resolvedEntry.finishedAt
                     existing.isLive = resolvedEntry.isLive
+                    existing.lastDevice = resolvedEntry.lastDevice
                     existing.updatedAt = resolvedEntry.updatedAt
                     
                     // Update metadata if newer
