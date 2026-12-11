@@ -258,6 +258,9 @@ final class MPVClient: @unchecked Sendable {
 
         if prefix == "ao/avfoundation", text.hasPrefix("restarting due to system notification") {
             reloadAudioOutputIfPaused()
+            #if os(macOS)
+            reloadAudioOutputAfterRouteChange()
+            #endif
         }
 
         logBufferLock.lock()
@@ -300,6 +303,32 @@ final class MPVClient: @unchecked Sendable {
             _ = self.commandUnsafe(["ao-reload"])
         }
     }
+
+    #if os(macOS)
+    /// Counts AO restarts so a burst of system notifications reloads only once.
+    private var aoRestartGeneration = 0
+
+    /// macOS: when the output moves (e.g. AirPlay to a Sonos), mpv's avfoundation AO
+    /// restarts but then underruns after every seek, so playback goes silent. tvOS
+    /// recovers through AVAudioSession route notifications (MPVBackend); the Mac has
+    /// no AVAudioSession, so react to mpv's own restart message. Rebuild the AO once
+    /// the route has settled, if still playing (the paused case is handled above).
+    private func reloadAudioOutputAfterRouteChange() {
+        mpvQueue.async { [weak self] in
+            guard let self else { return }
+            self.aoRestartGeneration += 1
+            let generation = self.aoRestartGeneration
+            self.mpvQueue.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                guard let self, generation == self.aoRestartGeneration,
+                      let mpv = self.mpv, !self.isDestroyed else { return }
+                var paused: Int32 = 0
+                guard mpv_get_property(mpv, "pause", MPV_FORMAT_FLAG, &paused) >= 0, paused == 0 else { return }
+                self.logWarning("avfoundation AO restarted during playback (route change) - reloading audio output")
+                _ = self.commandUnsafe(["ao-reload"])
+            }
+        }
+    }
+    #endif
 
     /// Snapshot the recent log buffer (most-recent-last). Thread-safe.
     func recentLogLines(minimumSeverity: Int = 0) -> [MPVLogLine] {
