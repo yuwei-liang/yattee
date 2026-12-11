@@ -21,7 +21,8 @@ AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKey
 
 case "$PLATFORM" in
   ios)   DEST='generic/platform=iOS';   SIGN=() ;;
-  macos) DEST='generic/platform=macOS'; SIGN=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER=) ;;
+  # Locally the Mac app's entitlements (iCloud) need a profile; automatic signing gets one.
+  macos) DEST='generic/platform=macOS'; SIGN=() ;;
   tvos)  DEST='generic/platform=tvOS';  SIGN=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= AD_HOC_CODE_SIGNING_ALLOWED=YES) ;;
   *) echo "unknown platform $PLATFORM"; exit 2 ;;
 esac
