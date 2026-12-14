@@ -2574,8 +2574,8 @@ final class PlayerService {
         HardwareCapabilities.shared.codecPriority(for: codec)
     }
 
-    /// Selects the best audio-only stream: preferred language (or original audio
-    /// when no preference is set), then codec priority, then bitrate.
+    /// Selects the best audio-only stream: preferred language, then original
+    /// audio, then codec priority, then bitrate.
     private func bestAudioStream(from audioStreams: [Stream]) -> Stream? {
         let preferredAudioLanguage = settingsManager?.preferredAudioLanguage
         return audioStreams
@@ -2585,11 +2585,12 @@ final class PlayerService {
                     let matches1 = (stream1.audioLanguage ?? "").hasPrefix(preferred)
                     let matches2 = (stream2.audioLanguage ?? "").hasPrefix(preferred)
                     if matches1 != matches2 { return matches1 }
-                } else {
-                    // No preference set - prefer original audio track
-                    if stream1.isOriginalAudio != stream2.isOriginalAudio {
-                        return stream1.isOriginalAudio
-                    }
+                }
+                // Then the original track, also when the preferred language has
+                // no track (e.g. zh preferred on an English video with
+                // auto-dubs, which otherwise fell through to the first dub: Arabic)
+                if stream1.isOriginalAudio != stream2.isOriginalAudio {
+                    return stream1.isOriginalAudio
                 }
 
                 let codecPriority1 = audioCodecPriority(stream1.audioCodec)

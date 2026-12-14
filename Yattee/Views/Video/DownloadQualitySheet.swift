@@ -166,11 +166,9 @@ struct DownloadQualitySheet: View {
                     if s1Preferred != s2Preferred {
                         return s1Preferred
                     }
-                } else {
-                    // Original audio first
-                    if s1.isOriginalAudio != s2.isOriginalAudio {
-                        return s1.isOriginalAudio
-                    }
+                }
+                if s1.isOriginalAudio != s2.isOriginalAudio {
+                    return s1.isOriginalAudio
                 }
                 return (s1.audioLanguage ?? "") < (s2.audioLanguage ?? "")
             }
@@ -198,7 +196,8 @@ struct DownloadQualitySheet: View {
                 if s1Preferred != s2Preferred {
                     return s1Preferred
                 }
-            } else if s1.isOriginalAudio != s2.isOriginalAudio {
+            }
+            if s1.isOriginalAudio != s2.isOriginalAudio {
                 return s1.isOriginalAudio
             }
             let lang1 = s1.audioLanguage ?? ""
