@@ -19,9 +19,10 @@ struct RecommendedFeedSection: View {
     #endif
 
     @State private var videos: [Video] = []
-    @State private var tab: FeedTab = .picks
-    @State private var tabLists: RecommendationTabs?
-    @State private var isLoadingTabs = false
+    /// The feed as the curator's rows (美国政治 / 故事 / … / 背景音乐).
+    @State private var rows: [RecommendationRow] = []
+    /// Rows the viewer opened with 「全部 ›」 (shown as a grid instead of a swipe row).
+    @State private var expandedRows: Set<String> = []
     @State private var isLoading = false
     @State private var loadError: String?
     @State private var isRebuilding = false
@@ -54,77 +55,20 @@ struct RecommendedFeedSection: View {
     }
 
     private var visibleVideos: [Video] {
-        shownVideos.filter { dismissed[$0.id.videoID] == nil }
-    }
-
-    // MARK: Yattee Y tabs: 精选 / 背景音乐 / 学点东西 / 故事
-
-    enum FeedTab: String, CaseIterable, Identifiable {
-        case picks, music, learn, story
-        var id: String { rawValue }
-        var title: String {
-            switch self {
-            case .picks: "精选"
-            case .music: "背景音乐"
-            case .learn: "学点东西"
-            case .story: "故事"
-            }
-        }
-    }
-
-    /// The list for the chosen tab (精选 is the curated list itself).
-    private var shownVideos: [Video] {
-        switch tab {
-        case .picks: videos
-        case .music: tabLists?.music ?? []
-        case .learn: tabLists?.learn ?? []
-        case .story: tabLists?.story ?? []
-        }
-    }
-
-    private func loadTabs() async {
-        guard tabLists == nil || tab == .picks, let server, let appEnvironment else { return }
-        isLoadingTabs = true
-        defer { isLoadingTabs = false }
-        tabLists = try? await appEnvironment.contentService.recommendationTabs(instance: server)
+        videos.filter { dismissed[$0.id.videoID] == nil }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             header
 
-            #if !os(tvOS)
-            Picker("分类", selection: $tab) {
-                ForEach(FeedTab.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 480)
-            .onChange(of: tab) { _, newTab in
-                if newTab != .picks, tabLists == nil { Task { await loadTabs() } }
-            }
-            #endif
-
-            if tab != .picks, shownVideos.isEmpty {
-                VStack(spacing: 8) {
-                    if isLoadingTabs {
-                        ProgressView()
-                    } else {
-                        Text(tab == .music ? "暂时没找到合适的背景音乐" : "这个分类下次更新推荐后会有更多")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: 120)
-            } else if videos.isEmpty {
+            if rows.isEmpty {
                 placeholder
             } else {
-                if usesGrid {
-                    LazyVGrid(columns: gridColumns, alignment: .leading, spacing: gridSpacing) { cards }
-                } else {
-                    cards
+                ForEach(rows) { row in
+                    rowView(row)
                 }
-                if tab == .picks { footer }
+                footer
             }
         }
         #if os(tvOS)
@@ -184,14 +128,139 @@ struct RecommendedFeedSection: View {
         #endif
     }
 
-    @ViewBuilder
-    private var cards: some View {
-        ForEach(Array(shownVideos.enumerated()), id: \.element.id.videoID) { index, video in
-            if let state = dismissed[video.id.videoID] {
-                dismissedCard(video: video, state: state)
+    // MARK: - Rows
+
+    /// iPhone sees a bit over two cards of a row; wider screens see four.
+    private var cardsPerScreen: (count: Int, span: Int) {
+        #if os(iOS)
+        horizontalSizeClass == .regular ? (4, 1) : (9, 4)
+        #else
+        (4, 1)
+        #endif
+    }
+
+    private var rowSpacing: CGFloat {
+        #if os(tvOS)
+        48
+        #else
+        14
+        #endif
+    }
+
+    private func rowView(_ row: RecommendationRow) -> some View {
+        let shown = row.videos
+        let expanded = expandedRows.contains(row.id)
+        return VStack(alignment: .leading, spacing: 10) {
+            rowHeader(row, expanded: expanded)
+            if expanded {
+                LazyVGrid(columns: gridColumns, alignment: .leading, spacing: gridSpacing) {
+                    ForEach(Array(shown.enumerated()), id: \.element.id.videoID) { index, video in
+                        rowCard(video, in: row, index: index)
+                    }
+                }
             } else {
-                feedCard(video: video, index: index)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: rowSpacing) {
+                        ForEach(Array(shown.enumerated()), id: \.element.id.videoID) { index, video in
+                            rowCard(video, in: row, index: index)
+                                .containerRelativeFrame(.horizontal, count: cardsPerScreen.count, span: cardsPerScreen.span, spacing: rowSpacing)
+                        }
+                    }
+                    .scrollTargetLayout()
+                    #if os(tvOS)
+                    .padding(.vertical, 24)
+                    #endif
+                }
+                .scrollTargetBehavior(.viewAligned)
+                #if os(tvOS)
+                .scrollClipDisabled()
+                #endif
             }
+        }
+        .padding(.top, 6)
+    }
+
+    @ViewBuilder
+    private func rowCard(_ video: Video, in row: RecommendationRow, index: Int) -> some View {
+        if let state = dismissed[video.id.videoID] {
+            dismissedCard(video: video, state: state)
+        } else {
+            feedCard(video: video, list: row.videos.filter { dismissed[$0.id.videoID] == nil }, index: index)
+        }
+    }
+
+    private func rowHeader(_ row: RecommendationRow, expanded: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(row.name)
+                        .font(.title3.bold())
+                    if row.wish {
+                        Text("你说想看")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.purple)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.purple.opacity(0.14), in: Capsule())
+                    }
+                }
+                if !row.why.isEmpty {
+                    Text(row.why)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+            }
+            Spacer(minLength: 8)
+            if row.videos.count > cardsPerScreen.count / cardsPerScreen.span {
+                Button(expanded ? "收起" : "全部 \(row.videos.count) ›") {
+                    withAnimation {
+                        if expanded { expandedRows.remove(row.id) } else { expandedRows.insert(row.id) }
+                    }
+                }
+                .font(.subheadline)
+                #if !os(tvOS)
+                .buttonStyle(.borderless)
+                #endif
+            }
+            #if !os(tvOS)
+            if !row.music {
+                Menu {
+                    rowMenu(row)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 30, height: 26)
+                        .contentShape(Rectangle())
+                }
+                .menuIndicator(.hidden)
+                #if os(macOS)
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                #endif
+                .accessibilityLabel("「\(row.name)」这排的选项")
+            }
+            #endif
+        }
+        #if os(tvOS)
+        .contextMenu { if !row.music { rowMenu(row) } }
+        #endif
+    }
+
+    /// The row's ⋯: each choice becomes a wish the curator reads at its next round.
+    @ViewBuilder
+    private func rowMenu(_ row: RecommendationRow) -> some View {
+        Button { addRowWish("多推一点「\(row.name)」", until: nil, toast: "好的，多推「\(row.name)」") } label: {
+            Label("这个话题多一点", systemImage: "plus.circle")
+        }
+        Button { addRowWish("少推一点「\(row.name)」", until: nil, toast: "好的，少推「\(row.name)」") } label: {
+            Label("这个话题少一点", systemImage: "minus.circle")
+        }
+        Button(role: .destructive) {
+            addRowWish("这周别推「\(row.name)」", until: Date().addingTimeInterval(7 * 86400), toast: "这周不推「\(row.name)」")
+        } label: {
+            Label("这周别再推这个话题", systemImage: "hand.raised")
         }
     }
 
@@ -200,19 +269,9 @@ struct RecommendedFeedSection: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("推荐")
                     .font(.title2.bold())
-                Button {
-                    showingWishSheet = true
-                } label: {
-                    Label("说一句", systemImage: "square.and.pencil")
-                        .font(.subheadline.weight(.medium))
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(.purple)
-                .disabled(server == nil)
                 Spacer()
                 if !videos.isEmpty {
-                    Text("Claude 为你挑的 \(visibleVideos.count) 条")
+                    Text("Claude 挑了 \(visibleVideos.count) 条，分 \(rows.filter { !$0.music }.count) 排")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -236,6 +295,7 @@ struct RecommendedFeedSection: View {
                 .accessibilityLabel("刷新推荐列表")
                 .help("重新取一次推荐列表（不会让 Claude 重挑）")
             }
+            wishBar
             if rebuildingForWish {
                 HStack(spacing: 10) {
                     ProgressView()
@@ -267,6 +327,33 @@ struct RecommendedFeedSection: View {
         }
     }
 
+    /// 「跟推荐说一句」 as a field-like bar at the top, so it is the first thing to reach for.
+    private var wishBar: some View {
+        Button {
+            showingWishSheet = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "bubble.left.and.text.bubble.right")
+                Text("想看点什么？跟 Claude 说一句…")
+                Spacer(minLength: 0)
+            }
+            .font(.subheadline)
+            .foregroundStyle(.primary.opacity(0.75))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.yellow.opacity(0.22), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.yellow.opacity(0.55)))
+            .contentShape(Rectangle())
+        }
+        #if !os(tvOS)
+        .buttonStyle(.plain)
+        .frame(maxWidth: usesGrid ? 560 : .infinity, alignment: .leading)
+        #endif
+        .disabled(server == nil)
+        .accessibilityLabel("跟推荐说一句")
+    }
+
     @ViewBuilder
     private var placeholder: some View {
         if isLoading {
@@ -286,10 +373,9 @@ struct RecommendedFeedSection: View {
         }
     }
 
-    private func feedCard(video: Video, index: Int) -> some View {
-        let list = visibleVideos
-        return VStack(alignment: .leading, spacing: 6) {
-            VideoCardView(video: video, reservesTitleSpace: usesGrid)
+    private func feedCard(video: Video, list: [Video], index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            VideoCardView(video: video, reservesTitleSpace: true)
                 .tappableVideo(
                     video,
                     customActions: cardMenuActions(for: video),
@@ -303,7 +389,7 @@ struct RecommendedFeedSection: View {
                     Label(why, systemImage: "sparkles")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.tint)
-                        .lineLimit(usesGrid ? 1 : 2)
+                        .lineLimit(2)
                         #if !os(tvOS)
                         .help(why)
                         #endif
@@ -340,8 +426,6 @@ struct RecommendedFeedSection: View {
                 #endif
             }
         }
-        // One column: extra room after each card's reason row, so the row clearly belongs to the card above.
-        .padding(.bottom, usesGrid ? 0 : 14)
     }
 
     private func dismissedCard(video: Video, state: DismissState) -> some View {
@@ -429,12 +513,17 @@ struct RecommendedFeedSection: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            let list = try await appEnvironment.contentService.popular(for: server)
-            videos = list
-            tabLists = nil
-            if tab != .picks { await loadTabs() }
+            if let feed = try? await appEnvironment.contentService.recommendationRows(instance: server) {
+                rows = feed.rows.filter { !$0.videos.isEmpty }
+                note = feed.note
+            } else {
+                // An older server without rows: one row of the curated list.
+                let list = try await appEnvironment.contentService.popular(for: server)
+                rows = [RecommendationRow(name: "推荐", why: "", wish: false, music: false, videos: list)]
+                note = (try? await appEnvironment.contentService.recommendationNote(instance: server)) ?? ""
+            }
+            videos = rows.filter { !$0.music }.flatMap(\.videos)
             loadedKey = key
-            note = (try? await appEnvironment.contentService.recommendationNote(instance: server)) ?? ""
             wishStatus = try? await appEnvironment.contentService.feedWishes(instance: server)
             dismissed = [:]
             loadError = nil
@@ -541,7 +630,7 @@ struct RecommendedFeedSection: View {
         withAnimation { dismissed[videoID] = .thanked }
         Task {
             try? await Task.sleep(for: .seconds(2))
-            await MainActor.run { withAnimation { videos.removeAll { $0.id.videoID == videoID } } }
+            await MainActor.run { withAnimation { removeVideos { $0.id.videoID == videoID } } }
         }
     }
 
@@ -555,7 +644,29 @@ struct RecommendedFeedSection: View {
     private func blockChannel(of video: Video) {
         let author = video.author.name
         send(.channel, for: video, toast: "以后不推「\(author)」")
-        withAnimation { videos.removeAll { $0.author.name == author } }
+        withAnimation { removeVideos { $0.author.name == author } }
+    }
+
+    private func removeVideos(where match: (Video) -> Bool) {
+        videos.removeAll(where: match)
+        rows = rows.compactMap { row in
+            var row = row
+            row.videos.removeAll(where: match)
+            return row.videos.isEmpty ? nil : row
+        }
+    }
+
+    private func addRowWish(_ text: String, until: Date?, toast: String) {
+        guard let server, let appEnvironment else { return }
+        Task {
+            do {
+                let status = try await appEnvironment.contentService.addFeedWishes([text], until: until, instance: server)
+                withAnimation { wishStatus = status }
+                _ = appEnvironment.toastManager.showSuccess(toast, subtitle: "下次更新时用：\(status.nextUpdateLabel)")
+            } catch {
+                _ = appEnvironment.toastManager.showError("没发出去", subtitle: error.localizedDescription)
+            }
+        }
     }
 }
 

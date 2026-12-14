@@ -67,6 +67,35 @@ private struct RecommendationTabsResponse: Decodable, Sendable {
     let story: [YatteeVideo]
 }
 
+/// Yattee Y: the feed as rows of one theme each, named and explained by the curator.
+struct RecommendationRow: Identifiable, Sendable {
+    var name: String
+    /// One line on why this row is here today (may be empty).
+    var why: String
+    /// The row answers one of the viewer's wishes.
+    var wish: Bool
+    var music: Bool
+    var videos: [Video]
+    var id: String { name }
+}
+
+struct RecommendationRows: Sendable {
+    var note: String
+    var rows: [RecommendationRow]
+}
+
+private struct RecommendationRowsResponse: Decodable, Sendable {
+    struct Row: Decodable, Sendable {
+        let name: String
+        let why: String?
+        let wish: Bool?
+        let music: Bool?
+        let items: [YatteeVideo]
+    }
+    let note: String?
+    let rows: [Row]
+}
+
 /// Yattee Y: one entry of the server's transcript queue (the 文字稿 list).
 struct TranscriptJob: Decodable, Identifiable, Sendable {
     let id: String
@@ -144,6 +173,15 @@ extension YatteeServerAPI {
         return RecommendationTabs(music: r.music.map { $0.toVideo() },
                                   learn: r.learn.map { $0.toVideo() },
                                   story: r.story.map { $0.toVideo() })
+    }
+
+    func recommendationRows(instance: Instance) async throws -> RecommendationRows {
+        let r: RecommendationRowsResponse = try await httpClient.fetch(
+            GenericEndpoint.get("/api/v1/recommended/rows"), baseURL: instance.url)
+        return RecommendationRows(note: r.note ?? "", rows: r.rows.map {
+            RecommendationRow(name: $0.name, why: $0.why ?? "", wish: $0.wish ?? false, music: $0.music ?? false,
+                              videos: $0.items.map { $0.toVideo() })
+        })
     }
 
     func requestTranscript(videoID: String, title: String, instance: Instance) async throws -> TranscriptStatus {
@@ -337,6 +375,10 @@ extension ContentService {
 
     func recommendationTabs(instance: Instance) async throws -> RecommendationTabs {
         try await yatteeServerAPI(for: instance).recommendationTabs(instance: instance)
+    }
+
+    func recommendationRows(instance: Instance) async throws -> RecommendationRows {
+        try await yatteeServerAPI(for: instance).recommendationRows(instance: instance)
     }
 
     func requestTranscript(videoID: String, title: String, instance: Instance) async throws -> TranscriptStatus {
