@@ -173,6 +173,8 @@ final class PlayerService {
     private var streamRefreshAttempts = 0
     /// Yattee Y: the video already retried on another Yattee Server after a failed load.
     private var serverFailoverVideoID: VideoID?
+    /// Yattee Y: the video already got its one wait-for-network retry on the same server.
+    private var networkRetryVideoID: VideoID?
     private let maxStreamRefreshAttempts = 2
 
     /// Tracks if playback was interrupted by system (phone call, alarm, etc.)
@@ -576,6 +578,7 @@ final class PlayerService {
             // Start playback
             LoggingService.shared.logPlayer("Calling backend.play(), playbackState: \(state.playbackState)")
             loadingVideoID = nil  // Clear loading flag - time updates are now valid
+            networkRetryVideoID = nil
             updateSleepPrevention()
 
             // For MPV backend, wait for sufficient buffer before starting playback
@@ -638,6 +641,20 @@ final class PlayerService {
                 return
             }
 
+            // Yattee Y: a timeout or "no connection" usually means the phone was suspended
+            // mid-load or has just woken without a network yet, not that the server is down
+            // (logs 2026-12-11/12). Wait until the app is active and online, then retry the
+            // same server once before failing over to another one.
+            if stream?.url.isFileURL != true, networkRetryVideoID != video.id,
+               case .global = video.id.source, Self.isTransientNetworkError(error) {
+                networkRetryVideoID = video.id
+                LoggingService.shared.logPlayer("Network hiccup loading \(video.id.id); retrying once online", details: error.localizedDescription)
+                await waitUntilActiveAndOnline(timeout: 20)
+                guard !Task.isCancelled, loadingVideoID == video.id else { return }
+                await play(video: video, startTime: startTime, forceStartTime: forceStartTime)
+                return
+            }
+
             // Yattee Y: an online video failed to load from the Yattee Server in use (asleep,
             // broken relay, upstream 403). If another server is enabled, try it once.
             if stream?.url.isFileURL != true, serverFailoverVideoID != video.id,
@@ -672,6 +689,44 @@ final class PlayerService {
             // Auto-skip to next video if queue is not empty and player is not visible
             await handlePlaybackErrorAutoSkip()
         }
+    }
+
+    /// Yattee Y: errors that say the device couldn't talk to anyone, rather than that the
+    /// server answered badly.
+    private static func isTransientNetworkError(_ error: Error) -> Bool {
+        if let api = error as? APIError {
+            switch api {
+            case .timeout, .noConnection: return true
+            default: return false
+            }
+        }
+        if let media = error as? MediaSourceError {
+            switch media {
+            case .timeout, .noConnection: return true
+            default: return false
+            }
+        }
+        if let url = error as? URLError {
+            return [.timedOut, .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed].contains(url.code)
+        }
+        return false
+    }
+
+    /// Yattee Y: polls until the app is in the foreground and the network path is up (or the
+    /// timeout passes), then gives a VPN like Tailscale a moment to reconnect.
+    private func waitUntilActiveAndOnline(timeout: TimeInterval) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        var waited = false
+        while Date() < deadline, !Task.isCancelled {
+            var ready = connectivityMonitor?.isOnline != false
+            #if os(iOS) || os(tvOS)
+            ready = ready && UIApplication.shared.applicationState == .active
+            #endif
+            if ready { break }
+            waited = true
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        try? await Task.sleep(for: .seconds(waited ? 2 : 1))
     }
 
     /// Reconciles sleep prevention with what is actually on screen: display sleep
