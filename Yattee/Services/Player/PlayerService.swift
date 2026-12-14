@@ -867,11 +867,18 @@ final class PlayerService {
     /// - Parameters:
     ///   - time: The time to seek to in seconds
     ///   - showLoading: If true, show loading state during seek (e.g., for early SponsorBlock skips)
-    func seek(to time: TimeInterval, showLoading: Bool = false) async {
+    ///   - precision: Whether to land on the exact frame or the keyframe before it
+    func seek(to time: TimeInterval, showLoading: Bool = false, precision: SeekPrecision = .exact) async {
         state.isSeeking = true
-        await currentBackend?.seek(to: time, showLoading: showLoading)
+        await currentBackend?.seek(to: time, showLoading: showLoading, precision: precision)
         state.isSeeking = false
         state.currentTime = time
+    }
+
+    /// Yattee Y: seek for a progress bar drag. Long drags land on a keyframe so the
+    /// picture comes back quickly.
+    func scrub(to time: TimeInterval) async {
+        await seek(to: time, precision: .forScrub(from: state.currentTime, to: time))
     }
 
     /// Seeks forward by a duration.

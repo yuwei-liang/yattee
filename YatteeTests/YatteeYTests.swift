@@ -146,3 +146,82 @@ struct ResumeBehaviorTests {
         #expect(settings.resumeAction == .continueWatching)
     }
 }
+
+// MARK: - Seeking
+
+@Suite("Seek time gate")
+struct SeekTimeGateTests {
+    private let start = Date(timeIntervalSince1970: 1_000)
+    private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
+
+    /// `#expect` cannot call mutating methods.
+    private func check(_ gate: inout SeekTimeGate, _ time: TimeInterval, now: Date, accepted: Bool,
+                       sourceLocation: SourceLocation = #_sourceLocation) {
+        let result = gate.accepts(time, now: now)
+        #expect(result == accepted, sourceLocation: sourceLocation)
+    }
+
+    @Test("Passes everything when no seek is in flight")
+    func passesWithoutSeek() {
+        var gate = SeekTimeGate()
+        check(&gate, 0, now: start, accepted: true)
+        check(&gate, 500, now: start, accepted: true)
+    }
+
+    @Test("Drops the old position until playback restarts at the target")
+    func dropsStaleTimes() {
+        var gate = SeekTimeGate()
+        gate.begin(target: 1_800, precision: .keyframe, now: start)
+        check(&gate, 60, now: at(0.01), accepted: false)
+        gate.seekingChanged(true, now: at(0.02))
+        check(&gate, 60.1, now: at(3), accepted: false)
+        gate.seekingChanged(false, now: at(3.1))
+        check(&gate, 60.2, now: at(3.11), accepted: false)
+        check(&gate, 1_795.2, now: at(3.12), accepted: true)
+        check(&gate, 1_795.3, now: at(3.15), accepted: true)
+    }
+
+    @Test("A second seek ignores where the first one landed")
+    func overlappingSeeks() {
+        var gate = SeekTimeGate()
+        gate.begin(target: 300, precision: .keyframe, now: start)
+        gate.begin(target: 900, precision: .keyframe, now: at(0.2))
+        // The first seek finishes after the second was requested.
+        gate.seekingChanged(false, now: at(0.3))
+        check(&gate, 298, now: at(0.31), accepted: false)
+        gate.seekingChanged(true, now: at(0.32))
+        check(&gate, 298, now: at(2), accepted: false)
+        gate.seekingChanged(false, now: at(2.1))
+        check(&gate, 897, now: at(2.11), accepted: true)
+    }
+
+    @Test("Follows mpv when it really landed elsewhere, and when no restart ever comes")
+    func recovers() {
+        var landedElsewhere = SeekTimeGate()
+        landedElsewhere.begin(target: 900, precision: .exact, now: start)
+        landedElsewhere.seekingChanged(false, now: at(1))
+        check(&landedElsewhere, 700, now: at(1.1), accepted: false)
+        check(&landedElsewhere, 700.5, now: at(1.6), accepted: true)
+
+        var neverRestarts = SeekTimeGate()
+        neverRestarts.begin(target: 900, precision: .exact, now: start)
+        check(&neverRestarts, 60, now: at(9), accepted: false)
+        check(&neverRestarts, 61, now: at(10), accepted: true)
+    }
+
+    @Test("Loading another video clears the pending seek")
+    func resets() {
+        var gate = SeekTimeGate()
+        gate.begin(target: 900, precision: .exact, now: start)
+        gate.reset()
+        check(&gate, 0, now: start, accepted: true)
+    }
+
+    @Test("Long drags use keyframes, short ones stay exact")
+    func scrubPrecision() {
+        #expect(SeekPrecision.forScrub(from: 100, to: 1_000) == .keyframe)
+        #expect(SeekPrecision.forScrub(from: 1_000, to: 100) == .keyframe)
+        #expect(SeekPrecision.forScrub(from: 100, to: 108) == .exact)
+        #expect(SeekPrecision.forScrub(from: 100, to: 92) == .exact)
+    }
+}

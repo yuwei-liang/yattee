@@ -488,6 +488,7 @@ final class MPVBackend: PlayerBackend {
         lastLoadErrorDetail = nil
         mpvClient?.clearRecentLogLines()
         isSeeking = false
+        seekTimeGate.reset()
         hasDisplayedVideo = false
         hasStartedPlayback = false
         hasReachedEOF = false
@@ -800,6 +801,7 @@ final class MPVBackend: PlayerBackend {
         isReady = false
         hasReachedEOF = false
         pendingInitialSeek = false
+        seekTimeGate.reset()
         currentTime = 0
         duration = 0
         bufferedTime = 0
@@ -825,7 +827,7 @@ final class MPVBackend: PlayerBackend {
         LoggingService.shared.debug("MPV: Preparing for initial seek", category: .mpv)
     }
 
-    func seek(to time: TimeInterval, showLoading: Bool = false) async {
+    func seek(to time: TimeInterval, showLoading: Bool, precision: SeekPrecision) async {
         // Clear pending initial seek flag - we're now doing the seek
         pendingInitialSeek = false
 
@@ -861,7 +863,8 @@ final class MPVBackend: PlayerBackend {
 
         // Use async seek to avoid blocking the main thread
         // Seek completion is tracked via MPV's "seeking" property observation
-        mpvClient?.seekAsync(to: time)
+        seekTimeGate.begin(target: time, precision: precision)
+        mpvClient?.seekAsync(to: time, mode: precision.mpvMode)
         currentTime = time
         delegate?.backend(self, didUpdateTime: time)
     }
@@ -871,6 +874,9 @@ final class MPVBackend: PlayerBackend {
 
     /// Tracks if MPV is currently seeking
     private var isSeeking = false
+
+    /// Yattee Y: drops time updates from before the current seek
+    private var seekTimeGate = SeekTimeGate()
 
     /// Tracks if we've actually displayed video (first frame rendered)
     private var hasDisplayedVideo = false
@@ -1659,7 +1665,7 @@ extension MPVBackend: MPVClientDelegate {
     private func handlePropertyChange(property: String, value: Any?) {
         switch property {
         case "time-pos":
-            if let time = value as? Double, time >= 0 {
+            if let time = value as? Double, time >= 0, seekTimeGate.accepts(time) {
                 currentTime = time
                 renderView?.updateTimePosition(time)
                 delegate?.backend(self, didUpdateTime: time)
@@ -1721,6 +1727,7 @@ extension MPVBackend: MPVClientDelegate {
         case "seeking":
             if let seeking = value as? Bool {
                 isSeeking = seeking
+                seekTimeGate.seekingChanged(seeking)
                 LoggingService.shared.debug("MPV: seeking = \(seeking), hasDisplayedVideo = \(hasDisplayedVideo), isReady = \(isReady)", category: .mpv)
 
                 // When seeking completes, check if we can mark ready
@@ -2016,6 +2023,7 @@ extension MPVBackend: MPVClientDelegate {
             // PLAYBACK_RESTART fires when seek/load completes and playback can begin
             // When loading with external audio, this signals the audio track is ready
             LoggingService.shared.debug("MPV: Playback restart event (waitingForAudio=\(isWaitingForExternalAudio))", category: .mpv)
+            seekTimeGate.seekingChanged(false)
             if isWaitingForExternalAudio {
                 isWaitingForExternalAudio = false
             }

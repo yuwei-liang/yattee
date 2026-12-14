@@ -163,7 +163,8 @@ protocol PlayerBackend: AnyObject {
     /// - Parameters:
     ///   - time: The time to seek to in seconds
     ///   - showLoading: If true, show loading state during seek (e.g., for SponsorBlock intro skips)
-    func seek(to time: TimeInterval, showLoading: Bool) async
+    ///   - precision: Whether to land on the exact frame or the keyframe before it
+    func seek(to time: TimeInterval, showLoading: Bool, precision: SeekPrecision) async
 
     /// Signal that an initial seek will be performed after load completes.
     /// This allows the backend to defer ready callbacks until the seek completes,
@@ -184,6 +185,11 @@ protocol PlayerBackend: AnyObject {
 // MARK: - Default Implementations
 
 extension PlayerBackend {
+    /// Exact seek.
+    func seek(to time: TimeInterval, showLoading: Bool = false) async {
+        await seek(to: time, showLoading: showLoading, precision: .exact)
+    }
+
     /// Default implementation does nothing.
     func handleScenePhase(_ phase: ScenePhase, isPiPActive: Bool) {
         // No-op by default

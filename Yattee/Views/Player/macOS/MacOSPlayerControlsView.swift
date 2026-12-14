@@ -314,7 +314,13 @@ struct MacOSPlayerControlsView: View {
                             section: layout.bottomSection,
                             globalSettings: layout.globalSettings,
                             actions: controlsActions(layout: layout),
-                            onSeek: onSeek,
+                            onSeek: { time in
+                                if let playerService = appEnvironment?.playerService {
+                                    await playerService.scrub(to: time)
+                                } else {
+                                    await onSeek(time)
+                                }
+                            },
                             showChapters: layout.progressBarSettings.showChapters,
                             sponsorSegments: playerState.sponsorSegments,
                             sponsorBlockSettings: layout.progressBarSettings.sponsorBlockSettings,

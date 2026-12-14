@@ -1106,7 +1106,13 @@ struct PlayerControlsView: View {
                         isDragging = false
                         isPendingSeek = true
                         let seekTime = progress * playerState.duration
-                        Task { await onSeek(seekTime) }
+                        Task {
+                            if let playerService = appEnvironment?.playerService {
+                                await playerService.scrub(to: seekTime)
+                            } else {
+                                await onSeek(seekTime)
+                            }
+                        }
                         resetHideTimer()
                     }
             )
