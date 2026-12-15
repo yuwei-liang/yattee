@@ -384,21 +384,30 @@ struct RecommendedFeedSection: View {
                     videoIndex: list.firstIndex(where: { $0.id == video.id }) ?? index
                 )
 
-            HStack(spacing: 8) {
-                if let why = video.description?.trimmingCharacters(in: .whitespacesAndNewlines), !why.isEmpty {
-                    Label(why, systemImage: "sparkles")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.tint)
-                        .lineLimit(2)
-                        #if !os(tvOS)
-                        .help(why)
-                        #endif
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+            // The reason has the card's full width to itself: next to the buttons, a half-screen
+            // card left it room for a single character.
+            if let why = video.description?.trimmingCharacters(in: .whitespacesAndNewlines), !why.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Image(systemName: "sparkles")
+                    Text(why)
+                        .lineLimit(2...3)   // two lines kept even when short, so the buttons line up
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 0)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.tint)
                 #if !os(tvOS)
+                .help(why)
+                #endif
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+                .accessibilityElement(children: .combine)
+            }
+
+            #if !os(tvOS)
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
                 // One tap fills the download queue (long-press: sound only), for the road.
                 QuickDownloadButton(video: video)
                 // Same items as the long-press menu: feedback first, then the app's usual video actions.
@@ -423,8 +432,8 @@ struct RecommendedFeedSection: View {
                 .fixedSize()
                 #endif
                 .accessibilityLabel("推荐选项")
-                #endif
             }
+            #endif
         }
     }
 
