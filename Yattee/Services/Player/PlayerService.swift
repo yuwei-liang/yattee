@@ -630,6 +630,11 @@ final class PlayerService {
             // Load was cancelled because a new video was selected - don't report as error
             LoggingService.shared.logPlayer("Playback cancelled: \(video.id.id)")
             sleepPreventionService.allowSleep()
+        } catch APIError.cancelled {
+            // Yattee Y: the request was cancelled because the player was closed or another video
+            // started. Not the server's fault, so no failover (iPad log 2026-12-14).
+            LoggingService.shared.logPlayer("Playback cancelled: \(video.id.id)")
+            sleepPreventionService.allowSleep()
         } catch {
             // If the user has already switched to a different video while this one was
             // still loading/retrying, suppress the error — it no longer applies to what
@@ -659,7 +664,7 @@ final class PlayerService {
             // broken relay, upstream 403). If another server is enabled, try it once.
             if stream?.url.isFileURL != true, serverFailoverVideoID != video.id,
                case .global = video.id.source,
-               instancesManager?.switchAwayFromCurrentYatteeServer() == true {
+               await instancesManager?.switchAwayFromCurrentYatteeServer() == true {
                 serverFailoverVideoID = video.id
                 LoggingService.shared.logPlayer("Retrying \(video.id.id) on another Yattee Server", details: error.localizedDescription)
                 await play(video: video, startTime: startTime, forceStartTime: forceStartTime)

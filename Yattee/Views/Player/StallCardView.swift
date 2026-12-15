@@ -129,7 +129,7 @@ struct StallCardView: View {
 
     private func switchServer() async {
         guard let appEnvironment, let video = playerState.currentVideo,
-              appEnvironment.instancesManager.switchAwayFromCurrentYatteeServer() else { return }
+              await appEnvironment.instancesManager.switchAwayFromCurrentYatteeServer() else { return }
         acting = true
         UsageLog.shared.log("stall_action", ["action": "switch_server", "waited": String(waited)])
         LoggingService.shared.logPlayer("Stall card: switching server for \(video.id.videoID)")

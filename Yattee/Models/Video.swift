@@ -345,7 +345,15 @@ struct Author: Codable, Hashable, Sendable {
     let url: URL?
 
     /// Whether real channel info was returned from the server (vs fallback to extractor name).
-    let hasRealChannelInfo: Bool
+    /// Yattee Y: never true without a channel ID or URL to open; some recommendations had an
+    /// empty authorId and the channel page asked for /channels/ (iPad log 2026-12-14).
+    var hasRealChannelInfo: Bool { serverChannelInfo && (!id.isEmpty || url != nil) }
+    private let serverChannelInfo: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, thumbnailURL, subscriberCount, instance, url
+        case serverChannelInfo = "hasRealChannelInfo"
+    }
 
     init(id: String, name: String, thumbnailURL: URL? = nil, subscriberCount: Int? = nil, instance: URL? = nil, url: URL? = nil, hasRealChannelInfo: Bool = true) {
         self.id = id
@@ -354,7 +362,7 @@ struct Author: Codable, Hashable, Sendable {
         self.subscriberCount = subscriberCount
         self.instance = instance
         self.url = url
-        self.hasRealChannelInfo = hasRealChannelInfo
+        self.serverChannelInfo = hasRealChannelInfo
     }
 
     var formattedSubscriberCount: String? {

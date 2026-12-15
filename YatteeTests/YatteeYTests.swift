@@ -225,3 +225,23 @@ struct SeekTimeGateTests {
         #expect(SeekPrecision.forScrub(from: 100, to: 92) == .exact)
     }
 }
+
+@Suite("Author channel link")
+struct AuthorChannelLinkTests {
+    @Test("No channel ID and no URL: no channel to open")
+    func emptyIDHasNoChannel() {
+        #expect(!Author(id: "", name: "王志安").hasRealChannelInfo)
+        #expect(Author(id: "UC123", name: "A").hasRealChannelInfo)
+        #expect(Author(id: "", name: "A", url: URL(string: "https://example.com/c/a")).hasRealChannelInfo)
+        #expect(!Author(id: "UC123", name: "A", hasRealChannelInfo: false).hasRealChannelInfo)
+    }
+
+    @Test("Saved authors still decode, and an empty ID stays unlinked")
+    func decodesSavedAuthors() throws {
+        let saved = #"{"id":"","name":"A","hasRealChannelInfo":true}"#
+        let author = try JSONDecoder().decode(Author.self, from: Data(saved.utf8))
+        #expect(!author.hasRealChannelInfo)
+        let roundTrip = try JSONDecoder().decode(Author.self, from: JSONEncoder().encode(Author(id: "UC1", name: "B")))
+        #expect(roundTrip.hasRealChannelInfo && roundTrip.id == "UC1")
+    }
+}

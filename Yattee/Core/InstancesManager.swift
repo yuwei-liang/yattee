@@ -283,16 +283,24 @@ final class InstancesManager {
     }
 
     /// Yattee Y: the server in use just failed to play something. Switch to another enabled
-    /// Yattee Server (and hold that choice for a while). False when there is no other.
+    /// Yattee Server that answers its health check (and hold that choice for a while). False
+    /// when no other one answers: switching to a server that is off (the Mac at home) only
+    /// made every page fail until the next probe (iPad log 2026-12-14).
     @discardableResult
-    func switchAwayFromCurrentYatteeServer() -> Bool {
+    func switchAwayFromCurrentYatteeServer() async -> Bool {
         let enabled = enabledYatteeServerInstances
-        guard enabled.count > 1, let current = enabled.first,
-              let next = enabled.first(where: { $0.id != current.id }) else { return false }
-        LoggingService.shared.info("Yattee Server \(current.displayName) failed to play; using \(next.displayName)", category: .general)
-        preferredYatteeServerID = next.id
-        lastServerProbe = Date()
-        return true
+        guard enabled.count > 1, let current = enabled.first else { return false }
+        for next in enabled where next.id != current.id {
+            guard await Self.healthTime(of: next.url) != nil else {
+                LoggingService.shared.info("Yattee Server \(next.displayName) doesn't answer; staying on \(current.displayName)", category: .general)
+                continue
+            }
+            LoggingService.shared.info("Yattee Server \(current.displayName) failed to play; using \(next.displayName)", category: .general)
+            preferredYatteeServerID = next.id
+            lastServerProbe = Date()
+            return true
+        }
+        return false
     }
 
     /// Re-checks every minute while the app runs (and on returning to the foreground).

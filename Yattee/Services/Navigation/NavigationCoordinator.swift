@@ -377,9 +377,12 @@ final class NavigationCoordinator {
             navigate(to: .mediaBrowser(source, path: directoryPath))
         } else if case .extracted = video.id.source, let authorURL = video.author.url {
             navigate(to: .externalChannel(authorURL))
-        } else {
+        } else if !video.author.id.isEmpty {
             CachedChannelData.cacheAuthor(video.author)
             navigate(to: .channel(video.author.id, video.authorSource))
+        } else {
+            // Yattee Y: no channel ID to open (see Author.hasRealChannelInfo).
+            LoggingService.shared.info("No channel ID for \(video.id.videoID); not opening a channel page", category: .general)
         }
     }
 
