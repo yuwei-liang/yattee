@@ -1038,6 +1038,22 @@ final class DownloadManager: NSObject {
 
     /// Delete a completed download.
     func delete(_ download: Download) async {
+        removeFiles(of: download)
+        await calculateStorageUsed()
+        saveDownloads()
+    }
+
+    /// Yattee Y: deletes several downloads, saving and recounting storage once at the end.
+    func delete(_ downloads: [Download]) async {
+        guard !downloads.isEmpty else { return }
+        for download in downloads {
+            removeFiles(of: download)
+        }
+        await calculateStorageUsed()
+        saveDownloads()
+    }
+
+    private func removeFiles(of download: Download) {
         completedDownloads.removeAll { $0.id == download.id }
         downloadedVideoIDs.remove(download.videoID)
 
@@ -1092,8 +1108,6 @@ final class DownloadManager: NSObject {
             }
         }
 
-        await calculateStorageUsed()
-        saveDownloads()
         LoggingService.shared.logDownload("Deleted: \(download.videoID.id)", details: deletedFiles.joined(separator: ", "))
     }
 
@@ -1114,9 +1128,7 @@ final class DownloadManager: NSObject {
 
     /// Delete all completed downloads.
     func deleteAllCompleted() async {
-        for download in completedDownloads {
-            await delete(download)
-        }
+        await delete(completedDownloads)
     }
 
     /// Delete downloads for videos that have been watched.
@@ -1125,9 +1137,7 @@ final class DownloadManager: NSObject {
         let watchedDownloads = completedDownloads.filter {
             watchedVideoIDs.contains($0.videoID.videoID)
         }
-        for download in watchedDownloads {
-            await delete(download)
-        }
+        await delete(watchedDownloads)
     }
 
     // MARK: - Queries

@@ -19,6 +19,7 @@ struct DownloadSettingsView: View {
             if let downloadSettings = appEnvironment?.downloadSettings,
                let downloadManager = appEnvironment?.downloadManager {
                 StorageSection(downloadManager: downloadManager)
+                AutoCleanSection(downloadSettings: downloadSettings)
                 #if os(macOS)
                 DownloadLocationSection(downloadManager: downloadManager)
                 #endif
@@ -197,6 +198,23 @@ private struct QualitySection: View {
 }
 
 // MARK: - Concurrency Section
+
+// MARK: - Auto Clean Section
+
+/// Yattee Y: delete downloads some time after they're watched.
+private struct AutoCleanSection: View {
+    @Bindable var downloadSettings: DownloadSettings
+
+    var body: some View {
+        SettingsFormSection(footer: "看到最后算看完。收藏过的视频不删；每次打开 App 时检查一次。") {
+            Picker("看完后自动删除", selection: $downloadSettings.autoCleanDelay) {
+                ForEach(DownloadAutoCleanDelay.allCases) { delay in
+                    Text(delay.displayName).tag(delay)
+                }
+            }
+        }
+    }
+}
 
 private struct ConcurrencySection: View {
     @Bindable var downloadSettings: DownloadSettings

@@ -245,3 +245,47 @@ struct AuthorChannelLinkTests {
         #expect(roundTrip.hasRealChannelInfo && roundTrip.id == "UC1")
     }
 }
+
+// MARK: - Download auto-clean
+
+@Suite("Download Auto Clean")
+@MainActor
+struct DownloadAutoCleanTests {
+    private func download(_ id: String) -> Download {
+        let video = Video(
+            id: .global(id), title: id, description: nil,
+            author: Author(id: "UC1", name: "Channel"), duration: 600,
+            publishedAt: nil, publishedText: nil, viewCount: nil, likeCount: nil,
+            thumbnails: [], isLive: false, isUpcoming: false, scheduledStartTime: nil
+        )
+        return Download(video: video, quality: "720p", formatID: "22",
+                        streamURL: URL(string: "https://example.com/v.mp4")!)
+    }
+
+    private let now = Date(timeIntervalSince1970: 1_000_000)
+
+    @Test func offDeletesNothing() {
+        let due = DownloadAutoClean.due([download("a")], delay: .off, now: now,
+                                        watchedAt: { _ in .distantPast }, isBookmarked: { _ in false })
+        #expect(due.isEmpty)
+    }
+
+    @Test func waitsForTheDelayAndSkipsUnwatchedBookmarkedAndPlaying() {
+        let watched: [String: Date] = [
+            "old": now.addingTimeInterval(-4 * 86_400),
+            "recent": now.addingTimeInterval(-86_400),
+            "saved": now.addingTimeInterval(-10 * 86_400),
+            "playing": now.addingTimeInterval(-10 * 86_400),
+        ]
+        let all = ["old", "recent", "saved", "playing", "unwatched"].map(download)
+        let due = DownloadAutoClean.due(all, delay: .threeDays, now: now, playingVideoID: "playing",
+                                        watchedAt: { watched[$0] }, isBookmarked: { $0 == "saved" })
+        #expect(due.map(\.videoID.videoID) == ["old"])
+    }
+
+    @Test func immediatelyTakesEveryWatchedOne() {
+        let due = DownloadAutoClean.due(["a", "b"].map(download), delay: .immediately, now: now,
+                                        watchedAt: { $0 == "a" ? now : nil }, isBookmarked: { _ in false })
+        #expect(due.map(\.videoID.videoID) == ["a"])
+    }
+}

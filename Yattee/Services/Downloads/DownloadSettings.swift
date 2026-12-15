@@ -70,6 +70,7 @@ final class DownloadSettings {
         static let preferredQuality = "downloads.preferredQuality"
         static let includeSubtitlesInAutoDownload = "downloads.includeSubtitlesInAutoDownload"
         static let maxConcurrentDownloads = "downloads.maxConcurrentDownloads"
+        static let autoCleanDelay = "downloads.autoCleanDelay"
     }
 
     // MARK: - Storage
@@ -85,6 +86,7 @@ final class DownloadSettings {
     private var _preferredDownloadQuality: DownloadQuality?
     private var _includeSubtitlesInAutoDownload: Bool?
     private var _maxConcurrentDownloads: Int?
+    private var _autoCleanDelay: DownloadAutoCleanDelay?
 
     // MARK: - Properties
 
@@ -186,6 +188,22 @@ final class DownloadSettings {
         set {
             _maxConcurrentDownloads = newValue
             defaults.set(newValue, forKey: Keys.maxConcurrentDownloads)
+        }
+    }
+
+    /// Yattee Y: delete downloads this long after they're watched. Default off.
+    var autoCleanDelay: DownloadAutoCleanDelay {
+        get {
+            if let cached = _autoCleanDelay { return cached }
+            guard defaults.object(forKey: Keys.autoCleanDelay) != nil,
+                  let delay = DownloadAutoCleanDelay(rawValue: defaults.integer(forKey: Keys.autoCleanDelay)) else {
+                return .off
+            }
+            return delay
+        }
+        set {
+            _autoCleanDelay = newValue
+            defaults.set(newValue.rawValue, forKey: Keys.autoCleanDelay)
         }
     }
 

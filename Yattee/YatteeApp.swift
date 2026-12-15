@@ -360,6 +360,9 @@ struct YatteeApp: App {
                 // Check clipboard for external video URLs
                 checkClipboardForExternalURL()
 
+                // Yattee Y: delete downloads that were watched long enough ago (setting off by default).
+                Task { await runDownloadAutoClean() }
+
                 #if os(iOS)
                 YouTubePicks.shared.appBecameActive()
                 #endif
@@ -939,6 +942,23 @@ struct YatteeApp: App {
     // MARK: - Clipboard Detection
 
     /// Check clipboard for external video URLs when app becomes active.
+    #if !os(tvOS)
+    @MainActor
+    private func runDownloadAutoClean() async {
+        let result = await appEnvironment.downloadManager.runAutoClean(
+            settings: appEnvironment.downloadSettings,
+            dataManager: appEnvironment.dataManager,
+            playingVideoID: appEnvironment.playerService.state.currentVideo?.id.videoID
+        )
+        guard result.count > 0 else { return }
+        appEnvironment.toastManager.show(
+            category: .success,
+            title: "清理了 \(result.count) 个看完的下载",
+            subtitle: "释放 " + ByteCountFormatter.string(fromByteCount: result.bytes, countStyle: .file),
+            icon: "trash", iconColor: .secondary)
+    }
+    #endif
+
     private func checkClipboardForExternalURL() {
         #if os(iOS)
         guard appEnvironment.settingsManager.clipboardURLDetectionEnabled else { return }

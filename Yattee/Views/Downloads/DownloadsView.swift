@@ -13,6 +13,13 @@ struct DownloadsView: View {
     @State private var selectedDownload: Download?
     @State private var failedDownloadToShow: Download?
     @State private var searchText = ""
+    // Yattee Y: select several downloads to delete at once.
+    @State private var isSelecting = false
+    @State private var selection: Set<UUID> = []
+    @State private var showDeleteConfirmation = false
+    @State private var rowFrames: [UUID: CGRect] = [:]
+    @State private var dragSelects: Bool?
+    @State private var dragStartY: CGFloat?
 
     private var downloadManager: DownloadManager? {
         appEnvironment?.downloadManager
@@ -54,11 +61,165 @@ struct DownloadsView: View {
                 ToolbarSpacer(.flexible, placement: .primaryAction)
             }
             #endif
-            ToolbarItem(placement: viewOptionsPlacement) {
-                if let settings = downloadSettings {
-                    sortAndGroupMenu(settings)
+            if isSelecting {
+                ToolbarItem(placement: .cancellationAction) {
+                    let visible = selectableDownloads.map(\.id)
+                    let allSelected = !visible.isEmpty && Set(visible).isSubset(of: selection)
+                    Button(allSelected ? "全不选" : "全选") {
+                        if allSelected { selection.subtract(visible) } else { selection.formUnion(visible) }
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { endSelecting() }
+                }
+            } else {
+                ToolbarItem(placement: viewOptionsPlacement) {
+                    if let settings = downloadSettings {
+                        sortAndGroupMenu(settings)
+                    }
+                }
+                if !(downloadManager?.completedDownloads.isEmpty ?? true) {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("选择") {
+                            selection = []
+                            isSelecting = true
+                        }
+                    }
                 }
             }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if isSelecting { selectionTopBar }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if isSelecting { selectionBottomBar }
+        }
+        .confirmationDialog(
+            "删除 \(selectedDownloads.count) 个下载？",
+            isPresented: $showDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("删除", role: .destructive) {
+                let toDelete = selectedDownloads
+                Task {
+                    await downloadManager?.delete(toDelete)
+                    endSelecting()
+                }
+            }
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+        } message: {
+            Text("可释放 \(formatBytes(selectedDownloads.reduce(0) { $0 + $1.totalBytes }))")
+        }
+    }
+
+    // MARK: - Selection (Yattee Y)
+
+    /// Completed downloads the current search shows; the ones selection can pick from.
+    private var selectableDownloads: [Download] {
+        guard let manager = downloadManager else { return [] }
+        return manager.completedDownloads.filter { Self.matches($0, searchText) }
+    }
+
+    private var selectedDownloads: [Download] {
+        selectableDownloads.filter { selection.contains($0.id) }
+    }
+
+    private var watchedDownloads: [Download] {
+        guard let dataManager = appEnvironment?.dataManager else { return [] }
+        return selectableDownloads.filter {
+            dataManager.watchEntry(for: $0.videoID.videoID)?.isCompleted == true
+        }
+    }
+
+    static func matches(_ download: Download, _ searchText: String) -> Bool {
+        guard !searchText.isEmpty else { return true }
+        let query = searchText.lowercased()
+        return download.title.lowercased().contains(query) ||
+            download.channelName.lowercased().contains(query) ||
+            download.videoID.videoID.lowercased().contains(query)
+    }
+
+    private func endSelecting() {
+        isSelecting = false
+        selection = []
+        dragSelects = nil
+        dragStartY = nil
+    }
+
+    private func formatBytes(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    private var selectionTopBar: some View {
+        let watched = watchedDownloads
+        return HStack(spacing: 8) {
+            Text(selection.isEmpty ? "点选要删的视频" : "已选 \(selectedDownloads.count) 个")
+                .font(.subheadline.weight(.semibold))
+            Spacer()
+            if !watched.isEmpty {
+                Button {
+                    selection.formUnion(watched.map(\.id))
+                } label: {
+                    Label("选中已看完（\(watched.count)）", systemImage: "checkmark.circle")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+
+    private var selectionBottomBar: some View {
+        let selected = selectedDownloads
+        return HStack {
+            Text(selected.isEmpty ? "按住圆圈上下拖可以连选" : "共 \(formatBytes(selected.reduce(0) { $0 + $1.totalBytes }))")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button(role: .destructive) {
+                showDeleteConfirmation = true
+            } label: {
+                Text(selected.isEmpty ? "删除" : "删除 \(selected.count) 个")
+                    .fontWeight(.semibold)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+            .disabled(selected.isEmpty)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private var selectionHandler: DownloadSelectionHandler? {
+        guard isSelecting else { return nil }
+        return DownloadSelectionHandler(
+            isSelected: { selection.contains($0) },
+            toggle: { id in
+                if selection.contains(id) { selection.remove(id) } else { selection.insert(id) }
+            },
+            drag: { id, location in dragSelect(from: id, to: location) },
+            endDrag: {
+                dragSelects = nil
+                dragStartY = nil
+            }
+        )
+    }
+
+    /// Dragging along the circles selects (or, starting on a selected row, deselects)
+    /// every row between where the drag began and where the finger is now.
+    private func dragSelect(from startID: UUID, to location: CGPoint) {
+        if dragSelects == nil {
+            dragSelects = !selection.contains(startID)
+            dragStartY = rowFrames[startID]?.midY ?? location.y
+        }
+        guard let selects = dragSelects, let startY = dragStartY else { return }
+        let low = min(startY, location.y), high = max(startY, location.y)
+        for (id, frame) in rowFrames where frame.maxY >= low && frame.minY <= high {
+            if selects { selection.insert(id) } else { selection.remove(id) }
         }
     }
 
@@ -137,7 +298,8 @@ struct DownloadsView: View {
                             settings: settings,
                             searchText: searchText,
                             listStyle: listStyle,
-                            isGroupedMode: false
+                            isGroupedMode: false,
+                            selectionHandler: selectionHandler
                         )
 
                         // Empty state
@@ -147,6 +309,8 @@ struct DownloadsView: View {
                         )
                     }
                 }
+                .coordinateSpace(name: DownloadSelectionHandler.coordinateSpace)
+                .onPreferenceChange(DownloadRowFramesKey.self) { rowFrames = $0 }
             )
     }
 
@@ -178,7 +342,8 @@ struct DownloadsView: View {
                             settings: settings,
                             searchText: searchText,
                             listStyle: listStyle,
-                            isGroupedMode: true
+                            isGroupedMode: true,
+                            selectionHandler: selectionHandler
                         )
 
                         // Empty state
@@ -188,6 +353,8 @@ struct DownloadsView: View {
                         )
                     }
                 }
+                .coordinateSpace(name: DownloadSelectionHandler.coordinateSpace)
+                .onPreferenceChange(DownloadRowFramesKey.self) { rowFrames = $0 }
             )
     }
 
@@ -389,6 +556,7 @@ private struct CompletedDownloadsSectionContentView: View {
     let searchText: String
     let listStyle: VideoListStyle
     let isGroupedMode: Bool
+    var selectionHandler: DownloadSelectionHandler?
 
     private var accentColor: Color {
         appEnvironment?.settingsManager.resolvedAccentColor ?? .accentColor
@@ -564,6 +732,62 @@ private struct CompletedDownloadsSectionContentView: View {
 
     @ViewBuilder
     private func completedDownloadRow(_ download: Download, videoList: [Video], index: Int, isLast: Bool) -> some View {
+        if let selectionHandler {
+            selectableRow(download, videoList: videoList, index: index, isLast: isLast, handler: selectionHandler)
+        } else {
+            swipeableRow(download, videoList: videoList, index: index, isLast: isLast)
+        }
+    }
+
+    /// Yattee Y: in select mode a row is a checkbox; tapping anywhere on it toggles it.
+    private func selectableRow(
+        _ download: Download, videoList: [Video], index: Int, isLast: Bool,
+        handler: DownloadSelectionHandler
+    ) -> some View {
+        let selected = handler.isSelected(download.id)
+        return HStack(spacing: 0) {
+            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                .font(.title2)
+                .foregroundStyle(selected ? accentColor : .secondary)
+                .frame(width: 44)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 4, coordinateSpace: .named(DownloadSelectionHandler.coordinateSpace))
+                        .onChanged { handler.drag(download.id, $0.location) }
+                        .onEnded { _ in handler.endDrag() }
+                )
+            VideoListRow(
+                isLast: isLast,
+                rowStyle: .regular,
+                listStyle: listStyle
+            ) {
+                DownloadRowView(
+                    download: download,
+                    isActive: false,
+                    queueSource: .manual,
+                    sourceLabel: String(localized: "queue.source.downloads"),
+                    videoList: videoList,
+                    videoIndex: index,
+                    loadMoreVideos: loadMoreDownloadsCallback
+                )
+                .allowsHitTesting(false)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { handler.toggle(download.id) }
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: DownloadRowFramesKey.self,
+                    value: [download.id: proxy.frame(in: .named(DownloadSelectionHandler.coordinateSpace))]
+                )
+            }
+        )
+    }
+
+    @ViewBuilder
+    private func swipeableRow(_ download: Download, videoList: [Video], index: Int, isLast: Bool) -> some View {
         VideoListRow(
             isLast: isLast,
             rowStyle: .regular,
@@ -616,6 +840,26 @@ private struct CompletedDownloadsSectionContentView: View {
             (letter: letter, downloads: downloads)
         }
         .sorted { ascending ? $0.letter < $1.letter : $0.letter > $1.letter }
+    }
+}
+
+// MARK: - Selection (Yattee Y)
+
+/// What a completed row needs from the downloads view while selecting.
+struct DownloadSelectionHandler {
+    static let coordinateSpace = "downloadsSelection"
+
+    let isSelected: (UUID) -> Bool
+    let toggle: (UUID) -> Void
+    let drag: (UUID, CGPoint) -> Void
+    let endDrag: () -> Void
+}
+
+/// Each selectable row's frame, so a drag along the circles knows which rows it passed.
+private struct DownloadRowFramesKey: PreferenceKey {
+    static let defaultValue: [UUID: CGRect] = [:]
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+        value.merge(nextValue()) { $1 }
     }
 }
 
