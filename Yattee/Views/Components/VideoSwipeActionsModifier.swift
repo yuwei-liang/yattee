@@ -18,7 +18,25 @@ struct VideoSwipeActionsModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .swipeActions(actionsArray: allActions())
+            .swipeActions(actionsArray: allActions(), leadingAction: enqueueAction)
+    }
+
+    /// Yattee Y: swiping right adds the video to the end of the queue.
+    private var enqueueAction: SwipeAction? {
+        guard appEnvironment?.queueManager.isQueueEnabled == true else { return nil }
+        return SwipeAction(
+            symbolImage: "text.append",
+            tint: .white,
+            background: .blue
+        ) { reset in
+            appEnvironment?.queueManager.addToQueue(video)
+            appEnvironment?.toastManager.show(
+                category: .success,
+                title: "已加入队列",
+                subtitle: video.title,
+                icon: "text.append", iconColor: .blue)
+            reset()
+        }
     }
 
     private var visibleActions: [VideoSwipeAction] {

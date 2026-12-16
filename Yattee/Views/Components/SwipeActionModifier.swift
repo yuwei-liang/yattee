@@ -22,7 +22,8 @@ extension View {
     @ViewBuilder
     func swipeActions(
         config _: SwipeActionConfig = .init(),
-        actionsArray _: [SwipeAction]
+        actionsArray _: [SwipeAction],
+        leadingAction _: SwipeAction? = nil
     ) -> some View {
         self
     }
@@ -45,9 +46,10 @@ extension View {
     @ViewBuilder
     func swipeActions(
         config: SwipeActionConfig = .init(),
-        actionsArray: [SwipeAction]
+        actionsArray: [SwipeAction],
+        leadingAction: SwipeAction? = nil
     ) -> some View {
-        modifier(SwipeActionModifier(config: config, actions: actionsArray))
+        modifier(SwipeActionModifier(config: config, actions: actionsArray, leadingAction: leadingAction))
     }
 }
 
@@ -67,6 +69,9 @@ final class SwipeActionSharedState {
 struct SwipeActionModifier: ViewModifier {
     var config: SwipeActionConfig
     var actions: [SwipeAction]
+    /// Yattee Y: one action revealed by swiping right; swiping all the way runs it.
+    var leadingAction: SwipeAction? = nil
+    @State private var rowWidth: CGFloat = 0
 
     // View state
     @State private var resetPositionTrigger = false
@@ -107,6 +112,7 @@ struct SwipeActionModifier: ViewModifier {
         .onChange(of: resetPositionTrigger) { _, _ in
             reset()
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
         .onGeometryChange(for: CGFloat.self) {
             $0.frame(in: .scrollView).minY
         } action: { newValue in
@@ -158,6 +164,9 @@ struct SwipeActionModifier: ViewModifier {
                     .overlay(alignment: .trailing) {
                         actionsView
                     }
+                    .overlay(alignment: .leading) {
+                        leadingActionView
+                    }
             }
             .compositingGroup()
             .offset(x: offsetX)
@@ -203,6 +212,48 @@ struct SwipeActionModifier: ViewModifier {
         .opacity(progress == 0 ? 0 : 1)
     }
 
+    /// The leading action, revealed to the left of the row while it's swiped right.
+    @ViewBuilder
+    private var leadingActionView: some View {
+        if let leadingAction {
+            let full = offsetX >= fullSwipeWidth
+            Button {
+                runLeadingAction(leadingAction)
+            } label: {
+                Image(systemName: leadingAction.symbolImage)
+                    .font(leadingAction.font)
+                    .foregroundStyle(leadingAction.tint)
+                    .frame(width: leadingAction.size.width, height: leadingAction.size.height)
+                    .background(leadingAction.background, in: Circle())
+                    .scaleEffect(full ? 1.2 : 1)
+                    .animation(.snappy(duration: 0.2), value: full)
+            }
+            .frame(width: leadingAction.size.width, height: leadingAction.size.height)
+            .visualEffect { content, proxy in
+                content.offset(x: -proxy.size.width)
+            }
+            .offset(x: -config.trailingPadding)
+            .opacity(offsetX > 0 ? 1 : 0)
+        }
+    }
+
+    private func runLeadingAction(_ action: SwipeAction) {
+        action.action { [self] in
+            resetPositionTrigger.toggle()
+        }
+    }
+
+    /// How far the row sits when the leading action is snapped open.
+    private var leadingOpenWidth: CGFloat {
+        guard let leadingAction else { return 0 }
+        return leadingAction.size.width + config.trailingPadding * 2
+    }
+
+    /// Past this, letting go runs the leading action instead of leaving it open.
+    private var fullSwipeWidth: CGFloat {
+        max(leadingOpenWidth * 2, rowWidth * 0.45)
+    }
+
     // MARK: - Gesture Handlers
 
     private func gestureDidBegan() {
@@ -211,6 +262,12 @@ struct SwipeActionModifier: ViewModifier {
     }
 
     private func gestureDidChange(translation: CGSize) {
+        if leadingAction != nil, translation.width + lastStoredOffsetX > 0 {
+            offsetX = min(translation.width + lastStoredOffsetX, max(rowWidth, fullSwipeWidth))
+            progress = 0
+            bounceOffset = 0
+            return
+        }
         offsetX = min(max(translation.width + lastStoredOffsetX, -maxOffsetWidth), 0)
         progress = -offsetX / maxOffsetWidth
         bounceOffset = min(translation.width - (offsetX - lastStoredOffsetX), 0) / 10
@@ -218,6 +275,23 @@ struct SwipeActionModifier: ViewModifier {
 
     private func gestureDidEnded(translation: CGSize, velocity: CGSize) {
         let endTarget = velocity.width + offsetX
+
+        if let leadingAction, offsetX > 0 {
+            if offsetX >= fullSwipeWidth {
+                runLeadingAction(leadingAction)
+                reset()
+            } else {
+                withAnimation(.snappy(duration: 0.3, extraBounce: 0)) {
+                    if endTarget > leadingOpenWidth * 0.6 {
+                        offsetX = leadingOpenWidth
+                    } else {
+                        reset()
+                    }
+                }
+                lastStoredOffsetX = offsetX
+            }
+            return
+        }
 
         withAnimation(.snappy(duration: 0.3, extraBounce: 0)) {
             if -endTarget > (maxOffsetWidth * 0.6) {

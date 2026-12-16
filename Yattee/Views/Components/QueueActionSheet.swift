@@ -15,6 +15,9 @@ struct QueueActionSheet: View {
     let video: Video
     var queueSource: QueueSource?
 
+    /// Yattee Y: the sheet is as tall as its content, so larger text sizes don't cut off the top.
+    @State private var contentHeight: CGFloat = 280
+
     var body: some View {
         VStack(spacing: 0) {
             // Drag indicator
@@ -109,10 +112,12 @@ struct QueueActionSheet: View {
                 }
                 .buttonStyle(.plain)
             }
-
-            Spacer()
+            .padding(.bottom, 8)
         }
-        .presentationDetents([.height(280)])
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(contentHeight)])
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(16)
     }
