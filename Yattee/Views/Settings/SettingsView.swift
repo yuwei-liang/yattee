@@ -12,6 +12,9 @@ struct SettingsView: View {
     @Environment(\.appEnvironment) private var appEnvironment
 
     var showCloseButton: Bool = true
+    /// Yattee Y: pushed onto another NavigationStack (我的 → 设置). Then iOS must not open a stack of
+    /// its own: a stack inside a stack crashed in NavigationColumnState.boundPathChange on iOS 27.
+    var embedded: Bool = false
 
     #if os(macOS)
     @State private var selectedSection: SettingsSection? = .sources
@@ -245,8 +248,15 @@ struct SettingsView: View {
     // MARK: - iOS Settings
 
     #if os(iOS)
-    private var iOSSettings: some View {
-        NavigationStack {
+    @ViewBuilder private var iOSSettings: some View {
+        if embedded {
+            iOSSettingsList
+        } else {
+            NavigationStack { iOSSettingsList }
+        }
+    }
+
+    private var iOSSettingsList: some View {
             List {
                 if let appEnvironment {
                     Section {
@@ -382,12 +392,11 @@ struct SettingsView: View {
             .navigationTitle(String(localized: "settings.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if showCloseButton {
+                if showCloseButton && !embedded {
                     sheetCloseToolbarItem(identifier: "settings.doneButton") { dismiss() }
                 }
             }
             .accessibilityIdentifier("settings.view")
-        }
     }
     #endif
 

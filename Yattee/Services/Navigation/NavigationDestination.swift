@@ -107,7 +107,7 @@ extension NavigationDestination {
         case .subscriptionsFeed:
             SubscriptionsView()
         case .settings:
-            SettingsView()
+            SettingsView(showCloseButton: false, embedded: true)
         case .playlists:
             PlaylistsListView()
         case .bookmarks:
