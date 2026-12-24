@@ -289,3 +289,53 @@ struct DownloadAutoCleanTests {
         #expect(due.map(\.videoID.videoID) == ["a"])
     }
 }
+
+// MARK: - Stream URL Health
+
+@Suite("Stream URL Health")
+struct StreamURLHealthTests {
+    private let direct = URL(string: "https://rr2---sn-a5mlrnll.googlevideo.com/videoplayback?expire=1797680192&itag=137")!
+    private let relay = URL(string:
+        "http://192.168.1.2:8085/proxy/relay?url=https%3A%2F%2Frr2.googlevideo.com%2Fvideoplayback%3Fexpire%3D1&sig=x&exp=1797680192")!
+
+    @Test("Spots expired YouTube and relay URLs")
+    func expiry() {
+        let before = Date(timeIntervalSince1970: 1_797_680_000)
+        let after = Date(timeIntervalSince1970: 1_797_900_000)
+        for url in [direct, relay] {
+            #expect(!StreamURLHealth.isExpired(url, now: before))
+            #expect(StreamURLHealth.isExpired(url, now: after))
+        }
+    }
+
+    @Test("Never calls local files, other hosts or missing URLs expired")
+    func expiryIgnoresOthers() {
+        #expect(!StreamURLHealth.isExpired(nil))
+        #expect(!StreamURLHealth.isExpired(URL(fileURLWithPath: "/tmp/a.mp4")))
+        #expect(!StreamURLHealth.isExpired(URL(string: "https://example.com/v?expire=1")!))
+    }
+
+    @Test("Tells direct YouTube URLs from relayed ones")
+    func kinds() {
+        #expect(StreamURLHealth.isDirectYouTube(direct))
+        #expect(!StreamURLHealth.isDirectYouTube(relay))
+        #expect(StreamURLHealth.isServerRelay(relay))
+        #expect(!StreamURLHealth.isServerRelay(direct))
+        #expect(!StreamURLHealth.isDirectYouTube(URL(string: "https://notgooglevideo.com/x")!))
+    }
+
+    @Test("Reads a refusal from mpv's log")
+    func refusal() {
+        #expect(StreamURLHealth.isRefusal(logLines: ["https: HTTP error 403 Forbidden", "Failed to open x"]))
+        #expect(!StreamURLHealth.isRefusal(logLines: ["https: HTTP error 500 Internal Server Error"]))
+        #expect(!StreamURLHealth.isRefusal(logLines: []))
+    }
+
+    @Test("Errors on screen carry no stream URL")
+    func readableErrors() {
+        let raw = BackendError.loadFailed("loading failed: [stream/error] Failed to open \(direct.absoluteString).")
+        #expect(raw.localizedDescription.contains("Failed to open"))
+        #expect(!raw.localizedDescription.contains("googlevideo"))
+        #expect(BackendError.streamRefused.localizedDescription.contains("403"))
+    }
+}

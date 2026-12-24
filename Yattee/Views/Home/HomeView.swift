@@ -497,6 +497,7 @@ struct HomeView: View {
         if appEnvironment?.instancesManager.enabledYatteeServerInstances.isEmpty == false {
             if !recentContinueWatching.isEmpty {
                 continueWatchingSection
+                    .padding(.horizontal, 32)  // with its own 16, lines up with the feed below
                     .padding(.bottom, 24)
             }
             YouTubePicksSection()

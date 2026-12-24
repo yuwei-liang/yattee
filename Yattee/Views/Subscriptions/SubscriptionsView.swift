@@ -42,7 +42,7 @@ struct SubscriptionsView: View {
     // View options (persisted)
     @AppStorage("subscriptionsLayout") private var layout: VideoListLayout = .list
     @AppStorage("subscriptionsRowStyle") private var rowStyle: VideoRowStyle = .regular
-    @AppStorage("subscriptionsGridColumns") private var gridColumns = 2
+    @AppStorage("subscriptionsGridColumns") private var gridColumns = GridConstants.defaultColumns
     @AppStorage("subscriptionsHideWatched") private var hideWatched = false
     @AppStorage("subscriptionsHideShorts") private var hideShorts = false
     @AppStorage("subscriptionsChannelStripSize") private var channelStripSize: ChannelStripSize = .normal

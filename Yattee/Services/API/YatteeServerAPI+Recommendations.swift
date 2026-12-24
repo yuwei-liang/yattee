@@ -123,6 +123,7 @@ private struct DiagnosticsBody: Encodable, Sendable {
     let version: String
     let logs: String
     let note: String
+    let screenshot: String?  // base64 JPEG
 }
 
 private struct UsageEventsBody: Encodable, Sendable {
@@ -198,8 +199,8 @@ extension YatteeServerAPI {
     }
 
     /// Yattee Y: posts the in-app log to the server (data/diagnostics/) for debugging.
-    func uploadDiagnostics(logs: String, device: String, version: String, note: String = "", instance: Instance) async throws {
-        let body = DiagnosticsBody(device: device, version: version, logs: logs, note: note)
+    func uploadDiagnostics(logs: String, device: String, version: String, note: String = "", screenshot: Data? = nil, instance: Instance) async throws {
+        let body = DiagnosticsBody(device: device, version: version, logs: logs, note: note, screenshot: screenshot?.base64EncodedString())
         let _: OKResponse = try await httpClient.fetch(
             GenericEndpoint.post("/api/v1/diagnostics", body: body), baseURL: instance.url)
     }
@@ -361,8 +362,8 @@ extension ContentService {
         try await yatteeServerAPI(for: instance).uploadUsageEvents(events, device: device, version: version, session: session, instance: instance)
     }
 
-    func uploadDiagnostics(logs: String, device: String, version: String, note: String = "", instance: Instance) async throws {
-        try await yatteeServerAPI(for: instance).uploadDiagnostics(logs: logs, device: device, version: version, note: note, instance: instance)
+    func uploadDiagnostics(logs: String, device: String, version: String, note: String = "", screenshot: Data? = nil, instance: Instance) async throws {
+        try await yatteeServerAPI(for: instance).uploadDiagnostics(logs: logs, device: device, version: version, note: note, screenshot: screenshot, instance: instance)
     }
 
     func transcript(videoID: String, instance: Instance) async throws -> TranscriptStatus {

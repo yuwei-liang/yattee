@@ -202,6 +202,8 @@ extension PlayerBackend {
 enum BackendError: LocalizedError {
     case unsupportedFormat(StreamFormat)
     case loadFailed(String)
+    /// Yattee Y: YouTube answered 403; asking for the same URL again won't help.
+    case streamRefused
     case seekFailed
     case notReady
     case switchFailed(String)
@@ -212,7 +214,9 @@ enum BackendError: LocalizedError {
         case .unsupportedFormat(let format):
             return "Unsupported stream format: \(format.rawValue)"
         case .loadFailed(let reason):
-            return "Failed to load stream: \(reason)"
+            return "Failed to load stream: \(StreamURLHealth.withoutURLs(reason))"
+        case .streamRefused:
+            return "YouTube 暂时拒绝播放这个视频（403）。请过几分钟再试。"
         case .seekFailed:
             return "Failed to seek to position"
         case .notReady:

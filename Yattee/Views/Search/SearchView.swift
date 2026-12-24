@@ -51,7 +51,7 @@ struct SearchView: View {
     // View options (persisted, separate from subscriptions)
     @AppStorage("searchLayout") private var layout: VideoListLayout = .list
     @AppStorage("searchRowStyle") private var rowStyle: VideoRowStyle = .regular
-    @AppStorage("searchGridColumns") private var gridColumns = 2
+    @AppStorage("searchGridColumns") private var gridColumns = GridConstants.defaultColumns
     @AppStorage("searchHideWatched") private var hideWatched = false
     @AppStorage("searchHideShorts") private var hideShorts = false
 

@@ -11,11 +11,13 @@
 import SwiftUI
 
 struct SendLogsView: View {
-    let onSend: (String) -> Void
+    var screenshot: Data?
+    let onSend: (_ note: String, _ keepsScreenshot: Bool) -> Void
     let onCancel: () -> Void
 
     @State private var tags: Set<String> = []
     @State private var text = ""
+    @State private var keepsScreenshot = true
     @FocusState private var textFocused: Bool
 
     static let quickTags = ["卡住了", "没声音", "画面问题", "闪退", "很慢", "按钮不对", "其他"]
@@ -41,18 +43,24 @@ struct SendLogsView: View {
 
             tagGrid
 
+            screenshotRow
+
+            #if os(tvOS)
+            // A vertical-axis field takes all the free height on tvOS.
+            TextField("补充一句（可以语音输入）", text: $text)
+                .focused($textFocused)
+            #else
             TextField("补充一句（可以语音输入）", text: $text, axis: .vertical)
                 .lineLimit(1...4)
                 .focused($textFocused)
-                #if !os(tvOS)
                 .textFieldStyle(.roundedBorder)
-                #endif
+            #endif
 
             HStack {
                 Button("取消", role: .cancel) { onCancel() }
                 Spacer()
                 Button {
-                    onSend(note)
+                    onSend(note, screenshot != nil && keepsScreenshot)
                 } label: {
                     Label("发送", systemImage: "paperplane.fill")
                         .padding(.horizontal, 8)
@@ -68,8 +76,34 @@ struct SendLogsView: View {
         .frame(width: 420)
         #elseif os(tvOS)
         .frame(maxWidth: 1000)
+        // Opaque: over the player, the page behind showed through the prompt.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .tvFullScreenCoverBackground()
         #endif
     }
+
+    /// The picture that goes along, with a way to leave it out.
+    @ViewBuilder private var screenshotRow: some View {
+        #if !os(macOS)
+        if let screenshot, let image = UIImage(data: screenshot) {
+            HStack(spacing: 16) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: Self.previewHeight)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .opacity(keepsScreenshot ? 1 : 0.3)
+                Toggle("附上截图", isOn: $keepsScreenshot)
+            }
+        }
+        #endif
+    }
+
+    #if os(tvOS)
+    private static let previewHeight: CGFloat = 180
+    #else
+    private static let previewHeight: CGFloat = 90
+    #endif
 
     private var tagGrid: some View {
         #if os(tvOS)
@@ -83,7 +117,13 @@ struct SendLogsView: View {
                 Button {
                     if on { tags.remove(tag) } else { tags.insert(tag) }
                 } label: {
-                    Text(tag)
+                    #if os(tvOS)
+                    // A mark, not a tint: a tinted button was white on white while focused.
+                    let label = on ? "✓ \(tag)" : tag
+                    #else
+                    let label = tag
+                    #endif
+                    Text(label)
                         .font(.subheadline.weight(on ? .semibold : .regular))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
@@ -93,9 +133,7 @@ struct SendLogsView: View {
                         .overlay(Capsule().strokeBorder(on ? Color.accentColor : .clear))
                         #endif
                 }
-                #if os(tvOS)
-                .tint(on ? .accentColor : nil)
-                #else
+                #if !os(tvOS)
                 .buttonStyle(.plain)
                 #endif
             }
@@ -105,14 +143,20 @@ struct SendLogsView: View {
 
 @MainActor
 enum SendLogsPrompt {
-    static func present(onSend: @escaping (String) -> Void) {
+    #if !os(macOS)
+    private static weak var presented: UIViewController?
+    static var isPresented: Bool { presented != nil }
+    #endif
+
+    static func present(screenshot: Data? = nil, onSend: @escaping (_ note: String, _ keepsScreenshot: Bool) -> Void) {
         #if os(macOS)
-        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { onSend(""); return }
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { onSend("", screenshot != nil); return }
         var sheetWindow: NSWindow?
         let view = SendLogsView(
-            onSend: { note in
+            screenshot: screenshot,
+            onSend: { note, keeps in
                 if let sheetWindow { window.endSheet(sheetWindow) }
-                onSend(note)
+                onSend(note, keeps)
             },
             onCancel: { if let sheetWindow { window.endSheet(sheetWindow) } })
         let host = NSHostingController(rootView: view)
@@ -120,10 +164,11 @@ enum SendLogsPrompt {
         sheetWindow = sheet
         window.beginSheet(sheet)
         #else
-        guard let top = topViewController() else { onSend(""); return }
+        guard let top = topViewController() else { onSend("", screenshot != nil); return }
         var hostRef: UIViewController?
         let view = SendLogsView(
-            onSend: { note in hostRef?.dismiss(animated: true); onSend(note) },
+            screenshot: screenshot,
+            onSend: { note, keeps in hostRef?.dismiss(animated: true); onSend(note, keeps) },
             onCancel: { hostRef?.dismiss(animated: true) })
         let host = UIHostingController(rootView: view)
         hostRef = host
@@ -133,6 +178,7 @@ enum SendLogsPrompt {
             sheet.prefersGrabberVisible = true
         }
         #endif
+        presented = host
         top.present(host, animated: true)
         #endif
     }

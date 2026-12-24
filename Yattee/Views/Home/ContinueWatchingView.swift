@@ -19,7 +19,7 @@ struct ContinueWatchingView: View {
     // View options (persisted)
     @AppStorage("continueWatching.layout") private var layout: VideoListLayout = .grid
     @AppStorage("continueWatching.rowStyle") private var rowStyle: VideoRowStyle = .regular
-    @AppStorage("continueWatching.gridColumns") private var gridColumns = 2
+    @AppStorage("continueWatching.gridColumns") private var gridColumns = GridConstants.defaultColumns
 
     /// List style from centralized settings.
     private var listStyle: VideoListStyle {
@@ -106,6 +106,7 @@ struct ContinueWatchingView: View {
                         }
                     }
                 }
+                .clippedBelowHeader()
                 .focusSection()
             }
             .onChange(of: geometry.size.width, initial: true) { _, newWidth in

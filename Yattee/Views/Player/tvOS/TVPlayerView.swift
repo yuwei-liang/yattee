@@ -16,6 +16,7 @@ enum TVPlayerFocusTarget: Hashable {
     case settingsButton
     case infoButton
     case commentsButton
+    case reportButton
     case debugButton
     case playPrevious
     case playPauseButton
@@ -561,9 +562,8 @@ struct TVPlayerView: View {
     ) -> some View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 320, height: 80)
+                .font(.system(size: 28, weight: .semibold))
+                .frame(width: 320, height: 80)  // color comes from the style: black on white when focused
         }
         .buttonStyle(TVFailureButtonStyle())
         .focused($focusedControl, equals: focus)

@@ -15,7 +15,7 @@ struct BookmarksListView: View {
     // View options (persisted)
     @AppStorage("bookmarks.layout") private var layout: VideoListLayout = .list
     @AppStorage("bookmarks.rowStyle") private var rowStyle: VideoRowStyle = .regular
-    @AppStorage("bookmarks.gridColumns") private var gridColumns = 2
+    @AppStorage("bookmarks.gridColumns") private var gridColumns = GridConstants.defaultColumns
     @AppStorage("bookmarks.hideWatched") private var hideWatched = false
 
     /// List style from centralized settings.
@@ -134,6 +134,7 @@ struct BookmarksListView: View {
                         }
                     }
                 }
+                .clippedBelowHeader()
                 .focusSection()
             }
             .onChange(of: geometry.size.width, initial: true) { _, newWidth in

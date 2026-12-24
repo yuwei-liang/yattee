@@ -349,6 +349,7 @@ struct ManageChannelsView: View {
                 }
             }
         }
+        .clippedBelowHeader()
         .focusSection()
         #else
         Group {

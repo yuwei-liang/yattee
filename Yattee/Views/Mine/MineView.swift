@@ -24,14 +24,58 @@ struct MineView: View {
     }
 
     var body: some View {
+        content
+        .onAppear {
+            reloadLocal()
+            UsageLog.shared.log("page_mine")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .watchHistoryDidChange)) { _ in reloadLocal() }
+        .onReceive(NotificationCenter.default.publisher(for: .bookmarksDidChange)) { _ in reloadLocal() }
+    }
+
+    #if os(tvOS)
+    /// Not a List: tvOS focuses a List row as a whole, so a grid of buttons in one
+    /// row became a single button, and one press opened every page in it.
+    private var content: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 50) {
+                if !recent.isEmpty {
+                    tvSection("最近看过") { recentStrip }
+                }
+                tvSection("看过和存下的") { tileGrid }
+                tvSection("更多") {
+                    LazyVGrid(columns: Self.gridColumns, spacing: Self.tileSpacing) {
+                        if let appEnvironment, hasServer {
+                            tile("发日志给 Claude", "ladybug", count: nil) { DiagnosticsSender.ask(appEnvironment) }
+                        }
+                        tile(.settings, "设置", "gear", count: nil)
+                        tile(.mediaSources, "视频源", "server.rack", count: nil)
+                    }
+                }
+            }
+            .padding(.vertical, 40)
+        }
+        .scrollClipDisabled()
+    }
+
+    private func tvSection(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(.secondary)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .focusSection()
+    }
+    #else
+    private var content: some View {
         List {
             // Yattee Y: the last things watched, one tap from the tab.
             if !recent.isEmpty {
                 Section {
                     recentStrip
-                        #if !os(tvOS)
                         .buttonStyle(.borderless)
-                        #endif
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 } header: {
@@ -41,31 +85,25 @@ struct MineView: View {
                         Button("全部历史 ›") {
                             appEnvironment?.navigationCoordinator.navigate(to: .history)
                         }
-                        #if !os(tvOS)
                         .buttonStyle(.plain)
                         .foregroundStyle(.tint)
-                        #endif
                     }
                 }
             }
 
             Section("看过和存下的") {
                 tileGrid
-                    #if !os(tvOS)
                     .buttonStyle(.borderless)
-                    #endif
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                     .listRowBackground(Color.clear)
             }
 
-            #if !os(tvOS)
             if hasServer {
                 Section("工具") {
                     actionRow("文字稿", "text.quote", badge: transcriptsActive) { showingTranscripts = true }
                     actionRow("unspin", "scope", badge: unspinActive) { showingUnspin = true }
                 }
             }
-            #endif
 
             Section {
                 if let appEnvironment, hasServer {
@@ -79,7 +117,6 @@ struct MineView: View {
         .listStyle(.insetGrouped)
         .environment(\.defaultMinListRowHeight, 56)
         #endif
-        #if !os(tvOS)
         .navigationTitle("我的")
         .sheet(isPresented: $showingUnspin, onDismiss: { Task { await refreshCounts() } }) {
             UnspinReportsView()
@@ -88,14 +125,8 @@ struct MineView: View {
             TranscriptJobsView()
         }
         .task { await refreshCounts() }
-        #endif
-        .onAppear {
-            reloadLocal()
-            UsageLog.shared.log("page_mine")
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .watchHistoryDidChange)) { _ in reloadLocal() }
-        .onReceive(NotificationCenter.default.publisher(for: .bookmarksDidChange)) { _ in reloadLocal() }
     }
+    #endif
 
     // MARK: - Recent strip
 
@@ -142,7 +173,7 @@ struct MineView: View {
     // MARK: - Tiles
 
     private var tileGrid: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: Self.tileColumns), spacing: 12) {
+        LazyVGrid(columns: Self.gridColumns, spacing: Self.tileSpacing) {
             tile(.continueWatching, "继续观看", "play.circle.fill", count: continueCount)
             tile(.history, "历史", "clock.fill", count: historyCount)
             tile(.bookmarks, "书签", "bookmark.fill", count: bookmarkCount)
@@ -157,15 +188,26 @@ struct MineView: View {
     /// A button, not a NavigationLink: several links in one List row all fire
     /// on a single tap (history opened channels, then downloads behind it).
     private func tile(_ destination: NavigationDestination, _ title: String, _ icon: String, count: Int?) -> some View {
-        Button { appEnvironment?.navigationCoordinator.navigate(to: destination) } label: {
+        tile(title, icon, count: count) { appEnvironment?.navigationCoordinator.navigate(to: destination) }
+    }
+
+    private func tile(_ title: String, _ icon: String, count: Int?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: icon)
                     .font(.title2)
                     .foregroundStyle(.tint)
+                    #if os(tvOS)
+                    .frame(height: 56)  // symbols differ in height; keep the tiles equal
+                    #endif
                 HStack(alignment: .firstTextBaseline) {
                     Text(title)
                         .font(.headline)
                         .foregroundStyle(.primary)
+                        #if os(tvOS)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        #endif
                     Spacer(minLength: 4)
                     if let count, count > 0 {
                         Text("\(count)")
@@ -174,14 +216,16 @@ struct MineView: View {
                     }
                 }
             }
-            .padding(14)
+            .padding(Self.tilePadding)
             .frame(maxWidth: .infinity, minHeight: Self.tileHeight, alignment: .topLeading)
             #if !os(tvOS)
             .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
             .contentShape(RoundedRectangle(cornerRadius: 14))
             #endif
         }
-        #if !os(tvOS)
+        #if os(tvOS)
+        .buttonStyle(.card)
+        #else
         .buttonStyle(.plain)
         #endif
     }
@@ -212,11 +256,24 @@ struct MineView: View {
 
     // MARK: - Sizes
 
+    private static var gridColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: tileSpacing), count: tileColumns)
+    }
+
+    #if os(tvOS)
+    private static let tileSpacing: CGFloat = 40
+    private static let tilePadding: CGFloat = 28
+    #else
+    private static let tileSpacing: CGFloat = 12
+    private static let tilePadding: CGFloat = 14
+    #endif
+
     #if os(tvOS)
     private static let cardWidth: CGFloat = 360
     private static let cardSpacing: CGFloat = 40
     private static let stripPadding: CGFloat = 0
-    private static let tileColumns = 3
+    /// One row: with an empty cell in a second row, Down had nowhere to go from the tile above it.
+    private static let tileColumns = 5
     private static let tileHeight: CGFloat = 120
     #elseif os(macOS)
     private static let cardWidth: CGFloat = 220
@@ -233,6 +290,7 @@ struct MineView: View {
     private static let tileHeight: CGFloat = 88
     #endif
 
+    #if !os(tvOS)
     private func row(_ destination: NavigationDestination, _ title: String, _ icon: String) -> some View {
         NavigationLink(value: destination) {
             Label(title, systemImage: icon)
@@ -256,12 +314,9 @@ struct MineView: View {
             }
             .contentShape(Rectangle())
         }
-        #if !os(tvOS)
         .buttonStyle(.plain)
-        #endif
     }
 
-    #if !os(tvOS)
     private func refreshCounts() async {
         guard let appEnvironment, let server = appEnvironment.instancesManager.enabledYatteeServerInstances.first else { return }
         if let jobs = try? await appEnvironment.contentService.transcriptJobs(instance: server) {

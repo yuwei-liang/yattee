@@ -175,6 +175,9 @@ final class PlayerService {
     private var serverFailoverVideoID: VideoID?
     /// Yattee Y: the video already got its one wait-for-network retry on the same server.
     private var networkRetryVideoID: VideoID?
+    /// Yattee Y: the video whose direct YouTube URLs were refused. Its streams come through
+    /// the Yattee Server's relay until another video plays.
+    private var relayVideoID: VideoID?
     private let maxStreamRefreshAttempts = 2
 
     /// Tracks if playback was interrupted by system (phone call, alarm, etc.)
@@ -273,6 +276,15 @@ final class PlayerService {
         if let provided = stream {
             (stream, audioStream) = applyingAudioModeToLocalStreams(video: video, stream: provided, audioStream: audioStream)
         }
+        // Yattee Y: a queue item can carry a URL that expired days ago. Fetch new streams instead.
+        if StreamURLHealth.isExpired(stream?.url) || StreamURLHealth.isExpired(audioStream?.url) {
+            LoggingService.shared.logPlayer("Stream URL for \(video.id.id) has expired; fetching new streams")
+            stream = nil
+            audioStream = nil
+        }
+        if relayVideoID != video.id {
+            relayVideoID = nil
+        }
 
         // Set up audio session when playback actually starts (not at app launch)
         setupAudioSession()
@@ -301,6 +313,7 @@ final class PlayerService {
 
         // This load is the playback from here on
         playbackGeneration += 1
+        let loadGeneration = playbackGeneration
 
         // Reset flag for the new video
         videoEndedNaturally = false
@@ -638,11 +651,22 @@ final class PlayerService {
         } catch {
             // If the user has already switched to a different video while this one was
             // still loading/retrying, suppress the error — it no longer applies to what
-            // is on screen. loadingVideoID is reassigned by every new play() call and
-            // cleared on success, so a mismatch means we are no longer the active load.
-            guard loadingVideoID == video.id else {
+            // is on screen. Yattee Y: compare the load's own generation, not loadingVideoID:
+            // a leftover frame of the previous video reports "ready" and clears that, which
+            // swallowed real failures of the next queue item (Apple TV log 2026-12-23).
+            guard playbackGeneration == loadGeneration else {
                 LoggingService.shared.logPlayer("Ignoring stale playback error for \(video.id.id) — user switched videos")
                 sleepPreventionService.allowSleep()
+                return
+            }
+
+            // Yattee Y: YouTube refused the direct URL. Get the streams once more through the
+            // server's relay, which resolves the video again when its URL is refused.
+            if case BackendError.streamRefused = error,
+               StreamURLHealth.isDirectYouTube(state.currentStream?.url),
+               switchToRelay(for: video) {
+                LoggingService.shared.logPlayer("YouTube refused \(video.id.id); retrying once through the server relay")
+                await play(video: video, startTime: startTime, forceStartTime: forceStartTime)
                 return
             }
 
@@ -655,7 +679,7 @@ final class PlayerService {
                 networkRetryVideoID = video.id
                 LoggingService.shared.logPlayer("Network hiccup loading \(video.id.id); retrying once online", details: error.localizedDescription)
                 await waitUntilActiveAndOnline(timeout: 20)
-                guard !Task.isCancelled, loadingVideoID == video.id else { return }
+                guard !Task.isCancelled, playbackGeneration == loadGeneration else { return }
                 await play(video: video, startTime: startTime, forceStartTime: forceStartTime)
                 return
             }
@@ -694,6 +718,16 @@ final class PlayerService {
             // Auto-skip to next video if queue is not empty and player is not visible
             await handlePlaybackErrorAutoSkip()
         }
+    }
+
+    /// Yattee Y: routes the video's streams through its Yattee Server's relay from now on.
+    /// False when that is already the case or the video's source has no relay.
+    private func switchToRelay(for video: Video) -> Bool {
+        guard relayVideoID != video.id, case .global = video.id.source,
+              let instance = instancesManager?.instance(for: video),
+              instance.type == .yatteeServer, !instance.proxiesVideos else { return false }
+        relayVideoID = video.id
+        return true
     }
 
     /// Yattee Y: errors that say the device couldn't talk to anyone, rather than that the
@@ -1450,6 +1484,12 @@ final class PlayerService {
             delegate?.playerService(self, didEncounterError: error)
             state.setPlaybackState(.failed(error))
             return
+        }
+
+        // Yattee Y: the server hands out the same direct URLs again from its cache, so a
+        // stream YouTube cut off mid-playback continues through the relay.
+        if StreamURLHealth.isDirectYouTube(state.currentStream?.url), switchToRelay(for: video) {
+            LoggingService.shared.logPlayer("Refreshing through the server relay")
         }
 
         LoggingService.shared.logPlayer("Refreshing streams (attempt \(streamRefreshAttempts)/\(maxStreamRefreshAttempts))")
@@ -2265,7 +2305,10 @@ final class PlayerService {
 
         // Fetch full video details, streams, captions, and storyboards in a single API call
         // (for Invidious, this is a single request; for other backends, calls are made in parallel)
-        let result = try await contentService.videoWithStreamsAndCaptionsAndStoryboards(id: video.id.videoID, instance: instance)
+        // Yattee Y: through the relay once YouTube has refused this video's direct URLs.
+        let result = relayVideoID == video.id && instance.type == .yatteeServer
+            ? try await contentService.videoWithProxyStreamsAndCaptionsAndStoryboards(id: video.id.videoID, instance: instance)
+            : try await contentService.videoWithStreamsAndCaptionsAndStoryboards(id: video.id.videoID, instance: instance)
 
         // Store original (unproxied) streams so we can re-apply proxy when settings change
         self.originalStreams = result.streams

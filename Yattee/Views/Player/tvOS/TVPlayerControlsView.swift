@@ -236,6 +236,17 @@ struct TVPlayerControlsView: View {
                     .focused($focusedControl, equals: .commentsButton)
                 }
 
+                // Yattee Y: while a video plays, tvOS turns Play/Pause into a media command, so
+                // holding it can't open the report here (see TVHoldToReport).
+                Button {
+                    guard let appEnvironment, !SendLogsPrompt.isPresented else { return }
+                    DiagnosticsSender.ask(appEnvironment)
+                } label: {
+                    TVActionButtonLabel(systemImage: "ladybug", title: "报告")
+                }
+                .buttonStyle(TVActionButtonStyle())
+                .focused($focusedControl, equals: .reportButton)
+
                 if showDebugButton {
                     Button {
                         onShowDebug()

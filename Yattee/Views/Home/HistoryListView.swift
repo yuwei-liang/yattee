@@ -138,7 +138,7 @@ struct HistoryListView: View {
     // View options (persisted)
     @AppStorage("history.layout") private var layout: VideoListLayout = .list
     @AppStorage("history.rowStyle") private var rowStyle: VideoRowStyle = .regular
-    @AppStorage("history.gridColumns") private var gridColumns = 2
+    @AppStorage("history.gridColumns") private var gridColumns = GridConstants.defaultColumns
 
     /// List style from centralized settings.
     private var listStyle: VideoListStyle {
@@ -303,6 +303,7 @@ struct HistoryListView: View {
 
                 // Content
                 content
+                    .clippedBelowHeader()
                     .focusSection()
             }
             .onChange(of: geometry.size.width, initial: true) { _, newWidth in

@@ -92,6 +92,7 @@ final class MPVBackend: PlayerBackend {
     private var retryCount = 0
     private let retryDelays: [TimeInterval] = [1, 3, 5]  // Delays between attempts (3 delays = 4 attempts)
     private let loadTimeouts: [TimeInterval] = [3, 3, 10, 10]  // Timeout per attempt
+    private let relayLoadTimeout: TimeInterval = 25
     private var isInitialLoading = false  // Prevents event handler from interfering during load
     private var currentLoadingID: UUID?   // Tracks current load operation for cancellation
     private var isWaitingForExternalAudio = false  // True when waiting for external audio track to load
@@ -587,6 +588,16 @@ final class MPVBackend: PlayerBackend {
                 throw CancellationError()
             }
 
+            // Yattee Y: a refused URL stays refused, so don't open it again. PlayerService
+            // gets new streams instead.
+            if StreamURLHealth.isDirectYouTube(stream.url) || StreamURLHealth.isServerRelay(stream.url),
+               StreamURLHealth.isRefusal(logLines: mpvClient?.recentLogLines().map(\.text) ?? []) {
+                isInitialLoading = false
+                LoggingService.shared.logMPVError("MPV stream refused (HTTP 403); not retrying the same URL")
+                resetRetryState()
+                throw BackendError.streamRefused
+            }
+
             // Retry if we haven't exhausted attempts
             if retryCount < maxRetries {
                 let delay = retryDelays[min(retryCount, retryDelays.count - 1)]
@@ -629,7 +640,9 @@ final class MPVBackend: PlayerBackend {
 
     /// Timeout for current attempt
     private var currentLoadTimeout: TimeInterval {
-        loadTimeouts[min(retryCount, loadTimeouts.count - 1)]
+        let timeout = loadTimeouts[min(retryCount, loadTimeouts.count - 1)]
+        // Yattee Y: the server may have to resolve the video again before its relay answers.
+        return StreamURLHealth.isServerRelay(currentStream?.url) ? max(timeout, relayLoadTimeout) : timeout
     }
 
     private func resetRetryState() {

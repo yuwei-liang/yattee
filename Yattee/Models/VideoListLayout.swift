@@ -55,6 +55,15 @@ enum GridConstants {
     /// Maximum allowed columns (to prevent excessive density).
     static let maxAllowedColumns = 6
 
+    /// Columns until the user picks a number. Two on a TV made each card half the screen.
+    static let defaultColumns: Int = {
+        #if os(tvOS)
+        4
+        #else
+        2
+        #endif
+    }()
+
     /// Minimum allowed columns. tvOS doesn't make sense with a single column.
     static let minAllowedColumns: Int = {
         #if os(tvOS)
@@ -134,3 +143,17 @@ struct GridLayoutConfiguration {
         effectiveColumns >= GridConstants.compactThreshold
     }
 }
+
+#if os(tvOS)
+extension View {
+    /// For scrolling content below a fixed header: cut off at the header, so rows don't scroll
+    /// through its title and buttons. The other sides stay open for the focused card to grow.
+    func clippedBelowHeader() -> some View {
+        mask {
+            Rectangle()
+                .padding(.top, -20)
+                .padding([.horizontal, .bottom], -200)
+        }
+    }
+}
+#endif

@@ -48,7 +48,7 @@ struct ChannelView: View {
     // View options (persisted)
     @AppStorage("channel.layout") private var layout: VideoListLayout = .list
     @AppStorage("channel.rowStyle") private var rowStyle: VideoRowStyle = .regular
-    @AppStorage("channel.gridColumns") private var gridColumns = 2
+    @AppStorage("channel.gridColumns") private var gridColumns = GridConstants.defaultColumns
     @AppStorage("channel.hideWatched") private var hideWatched = false
 
     /// List style from centralized settings.

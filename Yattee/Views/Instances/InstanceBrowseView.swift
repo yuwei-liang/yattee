@@ -73,7 +73,7 @@ struct InstanceBrowseView: View {
         // Initialize AppStorage with instance-scoped keys
         _layout = AppStorage(wrappedValue: .list, "instanceBrowse.\(instance.id).layout")
         _rowStyle = AppStorage(wrappedValue: .regular, "instanceBrowse.\(instance.id).rowStyle")
-        _gridColumnCount = AppStorage(wrappedValue: 2, "instanceBrowse.\(instance.id).gridColumns")
+        _gridColumnCount = AppStorage(wrappedValue: GridConstants.defaultColumns, "instanceBrowse.\(instance.id).gridColumns")
         _hideWatched = AppStorage(wrappedValue: false, "instanceBrowse.\(instance.id).hideWatched")
         _hideShorts = AppStorage(wrappedValue: false, "instanceBrowse.\(instance.id).hideShorts")
     }

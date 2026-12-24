@@ -37,6 +37,20 @@ struct ContentView: View {
         )
         .toastOverlay()
         .watchRatingOverlay(inPlayer: false)
+        #if os(tvOS)
+        // Yattee Y: hold Play/Pause on any page to report a problem with a picture of it.
+        .background {
+            TVHoldToReport {
+                guard let appEnvironment, !SendLogsPrompt.isPresented else { return }
+                DiagnosticsSender.ask(appEnvironment)
+            }
+        }
+        #elseif os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in
+            guard let appEnvironment, !SendLogsPrompt.isPresented else { return }
+            ScreenshotReportOffer.offer(appEnvironment)
+        }
+        #endif
     }
 
     // MARK: - Unified Content View (macOS 15+, tvOS 18+)

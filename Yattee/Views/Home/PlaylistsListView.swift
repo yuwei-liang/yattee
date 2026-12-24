@@ -67,7 +67,7 @@ struct PlaylistsListView: View {
     // View options (persisted)
     @AppStorage("playlists.layout") private var layout: VideoListLayout = .list
     @AppStorage("playlists.rowStyle") private var rowStyle: VideoRowStyle = .regular
-    @AppStorage("playlists.gridColumns") private var gridColumns = 2
+    @AppStorage("playlists.gridColumns") private var gridColumns = GridConstants.defaultColumns
 
     // UI state
     @State private var showViewOptions = false
@@ -445,6 +445,7 @@ struct PlaylistsListView: View {
             .padding(.bottom, 20)
 
             content
+                .clippedBelowHeader()
                 .focusSection()
         }
         .onChange(of: items.first?.id, initial: true) { _, newValue in

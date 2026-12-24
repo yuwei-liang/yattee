@@ -165,6 +165,16 @@ struct RecommendedFeedSection: View {
                             rowCard(video, in: row, index: index)
                                 .containerRelativeFrame(.horizontal, count: cardsPerScreen.count, span: cardsPerScreen.span, spacing: rowSpacing)
                         }
+                        #if os(tvOS)
+                        if !row.music {
+                            Menu {
+                                rowMenu(row)
+                            } label: {
+                                Label("这个话题…", systemImage: "ellipsis.circle")
+                            }
+                            .padding(.top, 80)
+                        }
+                        #endif
                     }
                     .scrollTargetLayout()
                     #if os(tvOS)
@@ -174,6 +184,7 @@ struct RecommendedFeedSection: View {
                 .scrollTargetBehavior(.viewAligned)
                 #if os(tvOS)
                 .scrollClipDisabled()
+                .focusSection()
                 #endif
             }
         }
@@ -212,6 +223,9 @@ struct RecommendedFeedSection: View {
                 }
             }
             Spacer(minLength: 8)
+            // Not on Apple TV: the row scrolls to its last video anyway, and a button at the
+            // right end caught every press of Down and pulled the focus to that side.
+            #if !os(tvOS)
             if row.videos.count > cardsPerScreen.count / cardsPerScreen.span {
                 Button(expanded ? "收起" : "全部 \(row.videos.count) ›") {
                     withAnimation {
@@ -219,11 +233,8 @@ struct RecommendedFeedSection: View {
                     }
                 }
                 .font(.subheadline)
-                #if !os(tvOS)
                 .buttonStyle(.borderless)
-                #endif
             }
-            #if !os(tvOS)
             if !row.music {
                 Menu {
                     rowMenu(row)
@@ -243,9 +254,6 @@ struct RecommendedFeedSection: View {
             }
             #endif
         }
-        #if os(tvOS)
-        .contextMenu { if !row.music { rowMenu(row) } }
-        #endif
     }
 
     /// The row's ⋯: each choice becomes a wish the curator reads at its next round.
@@ -342,11 +350,18 @@ struct RecommendedFeedSection: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
+            #if os(tvOS)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            #endif
             .background(Color.yellow.opacity(0.22), in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.yellow.opacity(0.55)))
             .contentShape(Rectangle())
         }
-        #if !os(tvOS)
+        #if os(tvOS)
+        // The default style drew its own pill around the yellow bar.
+        .buttonStyle(.card)
+        #else
         .buttonStyle(.plain)
         .frame(maxWidth: usesGrid ? 560 : .infinity, alignment: .leading)
         #endif
@@ -373,8 +388,15 @@ struct RecommendedFeedSection: View {
         }
     }
 
+    #if os(tvOS)
+    /// Clear of the focused card, which grows over what is right below it.
+    private static let reasonSpacing: CGFloat = 30
+    #else
+    private static let reasonSpacing: CGFloat = 6
+    #endif
+
     private func feedCard(video: Video, list: [Video], index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Self.reasonSpacing) {
             VideoCardView(video: video, reservesTitleSpace: true)
                 .tappableVideo(
                     video,
@@ -383,6 +405,10 @@ struct RecommendedFeedSection: View {
                     videoList: list,
                     videoIndex: list.firstIndex(where: { $0.id == video.id }) ?? index
                 )
+                #if os(tvOS)
+                // The row takes its height from the first card; a longer title shrank the picture.
+                .fixedSize(horizontal: false, vertical: true)
+                #endif
 
             // The reason has the card's full width to itself: next to the buttons, a half-screen
             // card left it room for a single character.

@@ -11,13 +11,19 @@ import SwiftUI
 @MainActor
 enum DiagnosticsSender {
     /// Asks what happened (quick tags + optional text), then sends.
-    static func ask(_ appEnvironment: AppEnvironment) {
-        SendLogsPrompt.present { note in
-            Task { await send(appEnvironment, note: note) }
+    /// The page behind the prompt is captured first, unless a picture is passed in.
+    static func ask(_ appEnvironment: AppEnvironment, screenshot: Data? = nil) {
+        #if os(macOS)
+        let image = screenshot
+        #else
+        let image = screenshot ?? ReportScreenshot.capture()
+        #endif
+        SendLogsPrompt.present(screenshot: image) { note, keepsImage in
+            Task { await send(appEnvironment, note: note, screenshot: keepsImage ? image : nil) }
         }
     }
 
-    static func send(_ appEnvironment: AppEnvironment, note: String = "") async {
+    static func send(_ appEnvironment: AppEnvironment, note: String = "", screenshot: Data? = nil) async {
         UsageLog.shared.log("send_logs", UsageLog.shared.location().merging(["note": String(note.prefix(120))]) { a, _ in a })
         guard let server = appEnvironment.instancesManager.enabledYatteeServerInstances.first else {
             appEnvironment.toastManager.show(
@@ -36,7 +42,7 @@ enum DiagnosticsSender {
         #endif
         do {
             try await appEnvironment.contentService.uploadDiagnostics(
-                logs: LoggingService.shared.exportLogs(), device: device, version: version, note: note, instance: server)
+                logs: LoggingService.shared.exportLogs(), device: device, version: version, note: note, screenshot: screenshot, instance: server)
             appEnvironment.toastManager.show(
                 category: .success, title: "日志已发送", subtitle: "存到了 \(server.displayName)",
                 icon: "checkmark.circle", iconColor: .green)

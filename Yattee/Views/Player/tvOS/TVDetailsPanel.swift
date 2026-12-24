@@ -180,6 +180,7 @@ struct TVDetailsPanel: View {
                 // Channel name
                 Text(enrichedAuthor?.name ?? "")
                     .font(.headline)
+                    .lineLimit(2)
                     .foregroundStyle(.white)
 
                 // Subscriber count
@@ -202,6 +203,7 @@ struct TVDetailsPanel: View {
                 Text(String(localized: "channel.view"))
                     .font(.callout)
                     .fontWeight(.medium)
+                    .fixedSize()  // Yattee Y: one line, so both buttons are the same height
             }
             .buttonStyle(.bordered)
             .focused($focusedItem, equals: .channelButton)
@@ -214,6 +216,7 @@ struct TVDetailsPanel: View {
                     Label("发日志", systemImage: "ladybug")
                         .font(.callout)
                         .fontWeight(.medium)
+                        .fixedSize()  // Yattee Y: one line, so both buttons are the same height
                 }
                 .buttonStyle(.bordered)
                 .focused($focusedItem, equals: .sendLogsButton)
