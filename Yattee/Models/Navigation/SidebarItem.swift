@@ -45,6 +45,8 @@ enum SidebarItem: Hashable, Identifiable {
     case continueWatching
     /// Yattee Y: 我的 — history, bookmarks, downloads, tools and settings in one tab.
     case mine
+    /// Yattee Y: 瑜伽 — follow-along classes on Apple TV.
+    case yoga
 
     // MARK: - Identifiable
 
@@ -90,6 +92,8 @@ enum SidebarItem: Hashable, Identifiable {
             return "continue-watching"
         case .mine:
             return "mine"
+        case .yoga:
+            return "yoga"
         }
     }
 
@@ -137,6 +141,8 @@ enum SidebarItem: Hashable, Identifiable {
             return String(localized: "home.continueWatching.title")
         case .mine:
             return "我的"
+        case .yoga:
+            return "瑜伽"
         }
     }
 
@@ -180,6 +186,8 @@ enum SidebarItem: Hashable, Identifiable {
             return "play.circle"
         case .mine:
             return "person.crop.circle"
+        case .yoga:
+            return "figure.yoga"
         }
     }
 
@@ -189,7 +197,7 @@ enum SidebarItem: Hashable, Identifiable {
     /// Returns nil for items that are root views (home, search) which don't push.
     func navigationDestination() -> NavigationDestination? {
         switch self {
-        case .home, .search, .sources, .settings, .nowPlaying, .openURL, .remoteControl, .mine:
+        case .home, .search, .sources, .settings, .nowPlaying, .openURL, .remoteControl, .mine, .yoga:
             // These are root tabs, not push destinations
             return nil
         case .channel(let channelID, _, let source):

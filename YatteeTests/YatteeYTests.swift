@@ -367,3 +367,13 @@ struct UpNextTests {
         #expect(index([], feed: [], listen: ["talk"]) == nil)
     }
 }
+
+@Suite("Yoga lengths")
+struct YogaLengthTests {
+    @Test("Every class falls under exactly one length besides 全部", arguments: [5, 14, 15, 24, 25, 37, 38, 90])
+    func oneBucket(minutes: Int) {
+        let matching = YogaLength.allCases.filter { $0 != .all && $0.contains(Double(minutes * 60)) }
+        #expect(matching.count == 1)
+        #expect(YogaLength.all.contains(Double(minutes * 60)))
+    }
+}

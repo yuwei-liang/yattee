@@ -92,6 +92,8 @@ final class WatchRater {
 
     private func shouldAsk(video: Video, watched: TimeInterval, duration: TimeInterval, ended: Bool) -> Bool {
         guard duration >= Self.minimumLength, !asked.contains(video.id.videoID) else { return false }
+        // Lying on the mat after a yoga class is no time for questions.
+        if AppEnvironment.shared.queueManager.playsAlone(video) { return false }
         #if os(tvOS)
         // On TV, leaving mid-video usually means getting up; only ask at the end.
         guard ended else { return false }

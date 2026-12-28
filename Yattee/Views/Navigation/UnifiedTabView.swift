@@ -272,6 +272,9 @@ struct UnifiedTabView: View {
             NavigationStack(path: router.path(for: .mine)) {
                 MineView().withNavigationDestinations()
             }
+        case .yoga:
+            EmptyView()  // Apple TV only
+
         case .channel:
             channelContent(for: selection)
         case .playlist, .remotePlaylist:
@@ -410,6 +413,14 @@ struct UnifiedTabView: View {
         // Yattee Y: 搜索 / 推荐 / 我的 — the same four as the iPhone tab bar.
         mainTab(for: .search)
         mainTab(for: .home)
+        Tab(value: SidebarItem.yoga) {
+            NavigationStack(path: router.path(for: .yoga)) {
+                YogaView()
+                    .withNavigationDestinations()
+            }
+        } label: {
+            Label(SidebarItem.yoga.title, systemImage: SidebarItem.yoga.systemImage)
+        }
         Tab(value: SidebarItem.mine) {
             NavigationStack(path: router.path(for: .mine)) {
                 MineView()
@@ -634,7 +645,11 @@ extension UnifiedTabView {
 
     /// Main items hidden from the sidebar by customization (or selected in the
     /// tab bar layout) are remapped onto a row that can host them.
+    #if os(tvOS)
+    static let yatteeYItems: [SidebarItem] = [.search, .home, .yoga, .mine]
+    #else
     static let yatteeYItems: [SidebarItem] = [.search, .home, .mine]
+    #endif
 
     func ensureSelectionIsAvailable(visibleMainItems: [SidebarMainItem]) {
         let available = Set(Self.yatteeYItems)

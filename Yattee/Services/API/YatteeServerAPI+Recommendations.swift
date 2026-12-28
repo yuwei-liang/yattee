@@ -177,8 +177,16 @@ extension YatteeServerAPI {
     }
 
     func recommendationRows(instance: Instance) async throws -> RecommendationRows {
-        let r: RecommendationRowsResponse = try await httpClient.fetch(
-            GenericEndpoint.get("/api/v1/recommended/rows"), baseURL: instance.url)
+        try await rows(at: "/api/v1/recommended/rows", instance: instance)
+    }
+
+    /// The 瑜伽 page: practised classes first, then their teachers' others and new teachers.
+    func yogaRows(instance: Instance) async throws -> [RecommendationRow] {
+        try await rows(at: "/api/v1/recommended/yoga", instance: instance).rows
+    }
+
+    private func rows(at path: String, instance: Instance) async throws -> RecommendationRows {
+        let r: RecommendationRowsResponse = try await httpClient.fetch(GenericEndpoint.get(path), baseURL: instance.url)
         return RecommendationRows(note: r.note ?? "", rows: r.rows.map {
             RecommendationRow(name: $0.name, why: $0.why ?? "", wish: $0.wish ?? false, music: $0.music ?? false,
                               videos: $0.items.map { $0.toVideo() })
@@ -380,6 +388,10 @@ extension ContentService {
 
     func recommendationRows(instance: Instance) async throws -> RecommendationRows {
         try await yatteeServerAPI(for: instance).recommendationRows(instance: instance)
+    }
+
+    func yogaRows(instance: Instance) async throws -> [RecommendationRow] {
+        try await yatteeServerAPI(for: instance).yogaRows(instance: instance)
     }
 
     func requestTranscript(videoID: String, title: String, instance: Instance) async throws -> TranscriptStatus {

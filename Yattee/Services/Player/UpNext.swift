@@ -36,6 +36,9 @@ final class UpNext {
     /// The queue entry put there by us, not by the viewer.
     fileprivate(set) var queueItemID: QueuedVideo.ID?
 
+    /// A video that nothing follows by itself: a yoga class ends in quiet.
+    fileprivate(set) var aloneID: String?
+
     fileprivate var requestedID: String?
     fileprivate var recent: [String] = []
     fileprivate var task: Task<Void, Never>?
@@ -87,6 +90,16 @@ extension QueueManager {
         playerState?.queue.contains { $0.id != upNext.queueItemID } ?? false
     }
 
+    func playsAlone(_ video: Video?) -> Bool {
+        video != nil && video?.id.videoID == upNext.aloneID
+    }
+
+    /// Plays a video right away, and nothing by itself afterwards.
+    func playAlone(_ video: Video, startTime: TimeInterval) {
+        upNext.aloneID = video.id.videoID
+        playFromList(videos: [video], index: 0, queueSource: nil, startTime: startTime)
+    }
+
     /// Fetches the lists for the video that just started and prepares the first of each.
     func refreshUpNext() {
         guard isQueueEnabled, let playerState, let video = playerState.currentVideo else { return }
@@ -97,6 +110,7 @@ extension QueueManager {
         upNext.task?.cancel()
         upNext.reset()
         playerState.hasUpNext = false
+        guard id != upNext.aloneID else { return }
         guard case .global = video.id.source, !video.isFromMediaSource,
               let instance = instancesManager?.instance(for: video), instance.isYatteeServerInstance else { return }
 
@@ -136,6 +150,7 @@ extension QueueManager {
     /// Makes sure the front of the queue is what should play next. Call before advancing.
     func fillNext() {
         guard isQueueEnabled, let playerState, playerState.queueMode != .repeatOne else { return }
+        if playerState.queue.isEmpty, playsAlone(playerState.currentVideo) { return }
         let listening = playerService?.isListening == true
 
         if !playerState.queue.isEmpty {
