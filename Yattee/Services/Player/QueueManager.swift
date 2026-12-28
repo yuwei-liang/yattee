@@ -21,12 +21,16 @@ struct MediaBrowserQueueContext: Sendable {
 final class QueueManager {
     // MARK: - Dependencies
 
-    private let contentService: ContentService
-    private weak var playerState: PlayerState?
-    private weak var playerService: PlayerService?
+    // Not private: UpNext.swift extends this class.
+    let contentService: ContentService
+    private(set) weak var playerState: PlayerState?
+    private(set) weak var playerService: PlayerService?
     private weak var settingsManager: SettingsManager?
-    private weak var instancesManager: InstancesManager?
-    private weak var downloadManager: DownloadManager?
+    private(set) weak var instancesManager: InstancesManager?
+    private(set) weak var downloadManager: DownloadManager?
+
+    /// Yattee Y: what plays when the queue runs out.
+    let upNext = UpNext()
 
     // MARK: - State
 
@@ -138,6 +142,7 @@ final class QueueManager {
         currentQueueSource = nil
         currentQueueSourceLabel = nil
         mediaBrowserContext = nil
+        upNext.feedIDs = []
     }
 
     // MARK: - Play from List
@@ -208,6 +213,9 @@ final class QueueManager {
         // 4. Set queue source for continuation
         currentQueueSource = queueSource
         currentQueueSourceLabel = sourceLabel
+        if sourceLabel == UpNext.feedLabel {
+            upNext.feedIDs = Set(subsequentVideos.map(\.id.videoID))
+        }
 
         // 5. Play the video
         let videoToPlay = videos[index]
@@ -306,6 +314,9 @@ final class QueueManager {
             }
         }
 
+        // Yattee Y: what follows once the queue is empty
+        refreshUpNext()
+
         // Preload streams for next video
         preloadNextQueueStream()
     }
@@ -371,7 +382,7 @@ final class QueueManager {
 
         do {
             // Fetch streams from API
-            let result = try await contentService.videoWithStreamsAndCaptions(
+            let result = try await contentService.videoForPreload(
                 id: item.video.id.videoID,
                 instance: instance
             )
@@ -387,6 +398,7 @@ final class QueueManager {
 
             // Update queue item with full video details and preloaded streams
             playerState.updateQueueItemWithPreload(at: index, video: result.video, stream: stream, audioStream: audioStream)
+            await contentService.preloadOnServer([audioStream, stream], instance: instance)
 
         } catch {
             // Silent failure - streams will be fetched on-demand when video plays

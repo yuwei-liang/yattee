@@ -58,6 +58,7 @@ extension ExpandedPlayerSheet {
     func cancelAutoplay() {
         stopAutoplayCountdown()
         isAutoplayCancelled = true
+        appEnvironment?.queueManager.dropSuggestion()
     }
 
     // MARK: - Autoplay UI

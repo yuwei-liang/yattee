@@ -1001,6 +1001,36 @@ final class PlayerService {
         currentBackend?.handleScenePhase(phase, isPiPActive: isPiPActive)
     }
 
+    /// Yattee Y: the viewer isn't looking at the screen (driving mode, sound only, CarPlay, phone locked).
+    var isListening: Bool {
+        #if os(iOS)
+        let carPlay = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .carAudio }
+        return UpNext.isListening(
+            driving: DrivingMode.shared.isOn, audioOnly: settingsManager?.audioOnlyModeEnabled == true,
+            carPlay: carPlay, background: currentScenePhase == .background, pip: state.pipState == .active)
+        #else
+        return settingsManager?.audioOnlyModeEnabled == true
+        #endif
+    }
+
+    /// Yattee Y: with the phone locked, iOS may suspend the app in the silence between two
+    /// videos; ask for time until the next one plays.
+    private func playNextUnattended() async {
+        #if os(iOS)
+        var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+        let end = {
+            guard backgroundTask != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(backgroundTask)
+            backgroundTask = .invalid
+        }
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "PlayNext") {
+            MainActor.assumeIsolated { end() }
+        }
+        defer { end() }
+        #endif
+        await playNext()
+    }
+
     /// Plays the next video in queue, respecting the current queue mode.
     func playNext() async {
         // Pause without saving progress if video ended - 100% was already saved in backendDidFinishPlaying
@@ -1031,8 +1061,11 @@ final class PlayerService {
             break // Use default behavior below
         }
 
+        // Yattee Y: the server's suggestion, or something fit for listening while driving
+        queueManager?.fillNext()
+
         // Yattee Y: empty queue - fall back to the first related video
-        if state.queue.isEmpty, state.queueMode == .normal, let related = state.relatedNextCandidate {
+        if state.queue.isEmpty, state.queueMode == .normal, !isListening || !state.hasUpNext, let related = state.relatedNextCandidate {
             openVideo(related)
             return
         }
@@ -3417,6 +3450,7 @@ extension PlayerService: PlayerBackendDelegate {
         // Auto-play immediately if player is not visible (no point showing countdown)
         // UI (ExpandedPlayerSheet) will handle countdown when player is visible
         let autoPlayEnabled = settingsManager?.queueAutoPlayNext ?? true
+        if autoPlayEnabled { queueManager?.fillNext() }
         let hasNextInQueue = !state.queue.isEmpty
 
         if autoPlayEnabled && hasNextInQueue {
@@ -3424,9 +3458,9 @@ extension PlayerService: PlayerBackendDelegate {
             let isInBackground = currentScenePhase == .background
             let isPiPActive = state.pipState == .active
 
-            if isSheetCollapsed || isInBackground || isPiPActive {
+            if isSheetCollapsed || isInBackground || isPiPActive || isListening {
                 Task {
-                    await playNext()
+                    await playNextUnattended()
                 }
             } else {
                 // UI will handle countdown - allow sleep while waiting
@@ -3455,6 +3489,7 @@ extension PlayerService: PlayerBackendDelegate {
     /// When player is visible, user can manually tap "Play Next" button on the error overlay.
     private func handlePlaybackErrorAutoSkip() async {
         let autoPlayEnabled = settingsManager?.queueAutoPlayNext ?? true
+        if autoPlayEnabled { queueManager?.fillNext() }
         let hasNextInQueue = !state.queue.isEmpty
 
         guard autoPlayEnabled && hasNextInQueue else { return }
@@ -3464,11 +3499,11 @@ extension PlayerService: PlayerBackendDelegate {
         let isPiPActive = state.pipState == .active
 
         // Skip immediately if player is NOT visible to user (no point showing error screen)
-        if isSheetCollapsed || isInBackground || isPiPActive {
+        if isSheetCollapsed || isInBackground || isPiPActive || isListening {
             // Show toast notification
             toastManager?.showInfo(String(localized: "player.error.skippingToNext.title"))
 
-            await playNext()
+            await playNextUnattended()
         }
     }
 }

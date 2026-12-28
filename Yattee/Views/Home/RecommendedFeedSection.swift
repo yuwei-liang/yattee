@@ -401,7 +401,7 @@ struct RecommendedFeedSection: View {
                 .tappableVideo(
                     video,
                     customActions: cardMenuActions(for: video),
-                    sourceLabel: "推荐",
+                    sourceLabel: UpNext.feedLabel,
                     videoList: list,
                     videoIndex: list.firstIndex(where: { $0.id == video.id }) ?? index
                 )

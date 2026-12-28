@@ -339,3 +339,31 @@ struct StreamURLHealthTests {
         #expect(BackendError.streamRefused.localizedDescription.contains("403"))
     }
 }
+
+@Suite("Up Next")
+struct UpNextTests {
+    @Test("Listening: driving, sound only, CarPlay or locked, but never picture in picture")
+    func listening() {
+        func on(_ d: Bool, _ a: Bool, _ c: Bool, _ b: Bool, pip: Bool = false) -> Bool {
+            UpNext.isListening(driving: d, audioOnly: a, carPlay: c, background: b, pip: pip)
+        }
+        #expect(!on(false, false, false, false))
+        #expect(on(true, false, false, false))
+        #expect(on(false, true, false, false))
+        #expect(on(false, false, true, false))
+        #expect(on(false, false, false, true))
+        #expect(!on(false, false, false, true, pip: true))
+    }
+
+    @Test("While listening, feed videos that need the picture wait; the viewer's own never do")
+    func listenIndex() {
+        func index(_ queue: [String], feed: Set<String>, listen: Set<String>) -> Int? {
+            UpNext.listenIndex(queue: queue, feedIDs: feed, listenIDs: listen)
+        }
+        #expect(index(["game", "talk"], feed: ["game", "talk"], listen: ["talk"]) == 1)
+        #expect(index(["mine", "talk"], feed: ["talk"], listen: ["talk"]) == 0)
+        #expect(index(["game"], feed: ["game"], listen: ["talk"]) == nil)
+        #expect(index(["game"], feed: ["game"], listen: []) == 0)
+        #expect(index([], feed: [], listen: ["talk"]) == nil)
+    }
+}

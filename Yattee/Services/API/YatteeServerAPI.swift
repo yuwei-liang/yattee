@@ -271,6 +271,18 @@ actor YatteeServerAPI: InstanceAPI {
         )
     }
 
+    /// Yattee Y: details and streams of a video nobody is watching yet: `preload` keeps it out of the watch history.
+    func videoForPreload(id: String, instance: Instance) async throws -> (video: Video, streams: [Stream]) {
+        var query = ["preload": "true"]
+        if instance.proxiesVideos {
+            query["proxy"] = "true"
+            query["proxy_mode"] = ProxyMode.relay.rawValue
+        }
+        let r: YatteeVideoDetails = try await httpClient.fetch(
+            GenericEndpoint.get("/api/v1/videos/\(id)", query: query), baseURL: instance.url)
+        return (r.toVideo(), r.toStreams())
+    }
+
     // MARK: - External URL Extraction
 
     /// Extracts video information from any URL that yt-dlp supports.

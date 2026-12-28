@@ -1119,6 +1119,7 @@ struct TVPlayerView: View {
 
     private func cancelAutoplay() {
         stopAutoplayCountdown()
+        appEnvironment?.queueManager.dropSuggestion()
 
         // Show controls so user can replay or manually navigate
         showControls()

@@ -44,7 +44,7 @@ struct TappableVideoModifier: ViewModifier {
         let state = env.playerService.state
         // A video that played to the end no longer counts: replacing it loses nothing.
         let hasUnfinishedVideo = state.currentVideo != nil && state.playbackState != .ended
-        let hasActivePlayback = hasUnfinishedVideo || !state.queue.isEmpty
+        let hasActivePlayback = hasUnfinishedVideo || env.queueManager.hasViewerQueue
         return queueEnabled && hasActivePlayback
     }
 

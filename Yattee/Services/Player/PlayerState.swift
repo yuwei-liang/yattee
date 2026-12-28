@@ -377,8 +377,11 @@ final class PlayerState {
 
     /// Yattee Y: Next is possible from the queue or, failing that, from related videos.
     var canPlayNext: Bool {
-        hasNext || relatedNextCandidate != nil
+        hasNext || hasUpNext || relatedNextCandidate != nil
     }
+
+    /// Yattee Y: the server suggested what to play after this video (UpNext.swift).
+    var hasUpNext = false
 
     /// Current queue playback mode.
     var queueMode: QueueMode = .loadSaved() {
