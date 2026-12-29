@@ -102,6 +102,14 @@ struct VideoInfoView: View {
         }
     }
 
+    /// The ID this view was opened with, known before the video has loaded.
+    private var initModeVideoID: String {
+        switch initMode {
+        case .video(let video): return video.id.videoID
+        case .videoID(let id): return id.videoID
+        }
+    }
+
     // Watch history state
     @State private var watchEntry: WatchEntry?
 
@@ -894,7 +902,10 @@ struct VideoInfoView: View {
 
             #if !os(tvOS)
             Button {
-                presentAppSheet(.errorDetails(videoDetailsLoadError ?? initialVideoLoadError ?? "Unknown error"))
+                presentAppSheet(.errorDetails(
+                    videoDetailsLoadError ?? initialVideoLoadError ?? "Unknown error",
+                    videoID: displayedVideo?.id.videoID ?? initModeVideoID
+                ))
             } label: {
                 Label(String(localized: "player.error.button"), systemImage: "info.circle")
             }
@@ -2032,7 +2043,10 @@ struct VideoInfoView: View {
 
                 #if !os(tvOS)
                 Button {
-                    presentAppSheet(.errorDetails(videoDetailsLoadError ?? initialVideoLoadError ?? "Unknown error"))
+                    presentAppSheet(.errorDetails(
+                    videoDetailsLoadError ?? initialVideoLoadError ?? "Unknown error",
+                    videoID: displayedVideo?.id.videoID ?? initModeVideoID
+                ))
                 } label: {
                     Label(String(localized: "player.error.button"), systemImage: "info.circle")
                 }

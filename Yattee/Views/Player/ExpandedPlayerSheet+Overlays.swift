@@ -109,7 +109,10 @@ extension ExpandedPlayerSheet {
         VStack(spacing: 16) {
             // Error details button
             Button {
-                presentSheet(.errorDetails(playerState?.errorMessage ?? "Unknown error"))
+                presentSheet(.errorDetails(
+                    playerState?.errorMessage ?? "Unknown error",
+                    videoID: playerState?.currentVideo?.id.videoID
+                ))
             } label: {
                 Label(String(localized: "player.error.button"), systemImage: "info.circle")
                     .font(.subheadline.weight(.medium))

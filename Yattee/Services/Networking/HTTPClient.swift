@@ -134,6 +134,13 @@ actor HTTPClient {
     ///   - customHeaders: Optional custom headers to add to the request (e.g., API keys).
     /// - Returns: The raw response data.
     func performRaw(_ request: URLRequest, customHeaders: [String: String]? = nil) async throws -> Data {
+        try await performRequest(request, customHeaders: customHeaders).data
+    }
+
+    private func performRequest(
+        _ request: URLRequest,
+        customHeaders: [String: String]?
+    ) async throws -> (data: Data, response: URLResponse) {
         var mutableRequest = request
 
         // Apply User-Agent header
@@ -192,8 +199,12 @@ actor HTTPClient {
                     )
                 }
             }
-            await MainActor.run {
-                LoggingService.shared.logAPIError(requestURL, error: apiError)
+            if apiError == .cancelled {
+                await MainActor.run {
+                    LoggingService.shared.logAPIError(requestURL, error: apiError)
+                }
+            } else {
+                recordFailure(apiError, request: finalRequest, response: nil, data: Data())
             }
             throw apiError
         } catch {
@@ -208,9 +219,7 @@ actor HTTPClient {
         do {
             try validateResponse(response, data: data)
         } catch {
-            await MainActor.run {
-                LoggingService.shared.logAPIError(requestURL, error: error)
-            }
+            recordFailure(error, request: finalRequest, response: response, data: data)
             throw error
         }
 
@@ -219,7 +228,7 @@ actor HTTPClient {
             LoggingService.shared.logAPIResponse(requestURL, statusCode: statusCode, duration: duration)
         }
 
-        return data
+        return (data, response)
     }
 
     // MARK: - Private Methods
@@ -228,27 +237,49 @@ actor HTTPClient {
         _ request: URLRequest,
         customHeaders: [String: String]? = nil
     ) async throws -> T {
-        let data = try await performRaw(request, customHeaders: customHeaders)
+        let (data, response) = try await performRequest(request, customHeaders: customHeaders)
 
         // A body with nothing in it is a failed answer however the status line
         // reads: instances do answer `200` with zero bytes, and that is not a
         // response any of these types can be decoded from.
         guard !data.isEmpty else {
-            Task { @MainActor in
-                LoggingService.shared.error("API returned an empty response body", category: .api)
-            }
-            throw APIError.decodingError("Empty response body")
+            let error = APIError.decodingError("Empty response body")
+            recordFailure(error, request: request, response: response, data: data, isDecodingFailure: true)
+            throw error
         }
 
         do {
             return try decoder.decode(T.self, from: data)
         } catch let error as DecodingError {
-            let errorDescription = describeDecodingError(error)
-            Task { @MainActor in
-                LoggingService.shared.error("API decoding error: \(errorDescription)", category: .api)
-            }
-            throw APIError.decodingError(errorDescription)
+            let apiError = APIError.decodingError(describeDecodingError(error))
+            recordFailure(apiError, request: request, response: response, data: data, isDecodingFailure: true)
+            throw apiError
         }
+    }
+
+    /// Yattee Y: keeps the failure for the error sheet and logs it under the same ID.
+    private func recordFailure(
+        _ error: Error,
+        request: URLRequest,
+        response: URLResponse?,
+        data: Data,
+        isDecodingFailure: Bool = false
+    ) {
+        guard let url = request.url else { return }
+        let failure = RequestFailure(
+            message: error.localizedDescription,
+            method: request.httpMethod ?? "GET",
+            url: url,
+            response: response as? HTTPURLResponse,
+            data: data,
+            isDecodingFailure: isDecodingFailure
+        )
+        RequestFailureLog.shared.record(failure)
+        LoggingService.shared.error(
+            "API Error [\(failure.id)]: \(RequestFailure.redactedAddress(of: url))",
+            category: .api,
+            details: "\(failure.message)\n\(failure.summary)"
+        )
     }
 
     private func validateResponse(_ response: URLResponse, data: Data) throws {
@@ -306,6 +337,8 @@ actor HTTPClient {
         case .valueNotFound(let type, let context):
             return "Null value for \(type) at \(context.codingPath.map(\.stringValue).joined(separator: "."))"
         case .dataCorrupted(let context):
+            // An empty path means the whole answer wasn't JSON.
+            guard !context.codingPath.isEmpty else { return "The answer is not JSON" }
             return "Data corrupted at \(context.codingPath.map(\.stringValue).joined(separator: "."))"
         @unknown default:
             return error.localizedDescription

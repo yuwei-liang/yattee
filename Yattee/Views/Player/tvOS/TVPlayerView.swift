@@ -134,7 +134,10 @@ struct TVPlayerView: View {
                     Rectangle()
                         .fill(.ultraThinMaterial)
                         .ignoresSafeArea()
-                    ErrorDetailsSheet(errorMessage: playerState?.errorMessage ?? "Unknown error")
+                    ErrorDetailsSheet(
+                        errorMessage: playerState?.errorMessage ?? "Unknown error",
+                        videoID: playerState?.currentVideo?.id.videoID
+                    )
                         .frame(maxWidth: 1200, maxHeight: 700)
                         .padding(.horizontal, 200)
                         .padding(.vertical, 80)

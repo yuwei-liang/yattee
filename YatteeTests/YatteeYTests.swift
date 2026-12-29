@@ -395,3 +395,84 @@ struct PlaybackErrorHintTests {
         #expect(PlaybackErrorHint.explanation(for: "Unknown error") == nil)
     }
 }
+
+// MARK: - Request Failure Log
+
+/// Answers every request with a prepared page.
+private final class CannedURLProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let response = HTTPURLResponse(
+            url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "text/html"]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("<!DOCTYPE html> <html lang=\"en\">".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+@Suite("Request failure log")
+struct RequestFailureLogTests {
+
+    private func failure(_ address: String, message: String = "broken", body: String = "") -> RequestFailure {
+        RequestFailure(message: message, method: "GET", url: URL(string: address)!, response: nil, data: Data(body.utf8))
+    }
+
+    @Test("A web page instead of video info is reported with ID, address, status and body")
+    func webPageAnswer() async throws {
+        struct Answer: Decodable, Sendable { let title: String }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [CannedURLProtocol.self]
+        let client = HTTPClient(session: URLSession(configuration: configuration))
+        var message = ""
+        do {
+            let _: Answer = try await client.fetch(
+                GenericEndpoint.get("/api/v1/videos/failLogTest"), baseURL: URL(string: "http://mac.example.com:8085")!
+            )
+        } catch {
+            message = error.localizedDescription
+        }
+
+        let failure = try #require(RequestFailureLog.shared.failure(message: message, videoID: "failLogTest"))
+        let report = ErrorReport.text(message: message, failure: failure)
+        #expect(report.hasPrefix("Failed to decode response: The answer is not JSON\nID: \(failure.id)\n"))
+        #expect(report.contains("GET http://mac.example.com:8085/api/v1/videos/failLogTest\n200 text/html, 32 bytes\nBody: <!DOCTYPE html>"))
+        #expect(PlaybackErrorHint.explanation(for: message, failure: failure)?.contains("mac.example.com") == true)
+    }
+
+    @Test("Only a failure about the same video is found, the video itself first")
+    func lookup() {
+        let log = RequestFailureLog()
+        log.record(failure("http://a.example.com/api/v1/videos/abc"))
+        log.record(failure("http://a.example.com/api/v1/comments/abc?page=1"))
+        log.record(failure("http://a.example.com/api/v1/popular"))
+        #expect(log.failure(message: "broken", videoID: "abc")?.url.path == "/api/v1/videos/abc")
+        #expect(log.failure(message: "broken", videoID: "other") == nil)
+        #expect(log.failure(message: "else", videoID: "abc") == nil)
+        #expect(log.failure(message: "broken", videoID: nil) == nil)
+    }
+
+    @Test("Logins, tokens and query values are left out", arguments: [
+        #"{"token": "hunter2", "title": "ok"}"#,
+        #"{"access_token":"hunter2"}"#,
+        "password=hunter2&x=1",
+        "Authorization: Basic hunter2",
+        "see http://me:hunter2@nas.example.com/x",
+        "see http://nas.example.com/relay?u=hunter2",
+        "hunter2hunter2hunter2hunter2hunter2",
+    ])
+    func redaction(body: String) {
+        let summary = failure("http://me:hunter2@nas.example.com/v/abc?token=hunter2", body: body).summary
+        #expect(!summary.contains("hunter2"))
+        #expect(summary.contains("GET http://nas.example.com/v/abc?token=…"))
+    }
+
+    @Test("Ordinary fields stay readable")
+    func ordinaryFields() {
+        #expect(failure("http://a.example.com/x", body: #"{"author": "Molly"}"#).summary.contains("Molly"))
+    }
+}

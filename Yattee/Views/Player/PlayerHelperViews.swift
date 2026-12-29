@@ -110,13 +110,23 @@ struct CircularBufferProgress: View {
 /// Sheet displaying error details with copy/share options.
 struct ErrorDetailsSheet: View {
     let errorMessage: String
+    /// The failed request behind the message, looked up once so it stays put while the sheet is open.
+    @State private var failure: RequestFailure?
+    @State private var report: String
     @Environment(\.dismiss) private var dismiss
+
+    init(errorMessage: String, videoID: String?) {
+        self.errorMessage = errorMessage
+        let failure = RequestFailureLog.shared.failure(message: errorMessage, videoID: videoID)
+        _failure = State(initialValue: failure)
+        _report = State(initialValue: ErrorReport.text(message: errorMessage, failure: failure))
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if let explanation = PlaybackErrorHint.explanation(for: errorMessage) {
+                    if let explanation = PlaybackErrorHint.explanation(for: errorMessage, failure: failure) {
                         Text(explanation)
                             .font(.headline)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,6 +140,16 @@ struct ErrorDetailsSheet: View {
                         .padding()
                         .background(.regularMaterial)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                    if let failure {
+                        Text(verbatim: failure.summary)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            #if !os(tvOS)
+                            .textSelection(.enabled)
+                            #endif
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
 
                     // A macOS sheet doesn't show primary toolbar actions.
                     #if os(macOS)
@@ -170,7 +190,7 @@ struct ErrorDetailsSheet: View {
         }
         .accessibilityLabel(String(localized: "player.error.copy.accessibilityLabel"))
 
-        ShareLink(item: errorMessage) {
+        ShareLink(item: report) {
             Label(String(localized: "player.error.share"), systemImage: "square.and.arrow.up")
         }
         .accessibilityLabel(String(localized: "player.error.share.accessibilityLabel"))
@@ -179,10 +199,10 @@ struct ErrorDetailsSheet: View {
 
     private func copyToClipboard() {
         #if os(iOS)
-        UIPasteboard.general.string = errorMessage
+        UIPasteboard.general.string = report
         #elseif os(macOS)
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(errorMessage, forType: .string)
+        NSPasteboard.general.setString(report, forType: .string)
         #endif
     }
 }

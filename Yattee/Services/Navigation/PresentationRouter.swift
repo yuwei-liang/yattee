@@ -22,8 +22,8 @@ enum AppSheet: Identifiable {
     case addToPlaylist(Video, halfHeight: Bool = false)
     /// Play now / queue choices for a tapped video while something is playing.
     case queueAction(Video, queueSource: QueueSource? = nil)
-    /// Details of a playback or loading error.
-    case errorDetails(String)
+    /// Details of a playback or loading error. The video's ID finds the request that failed.
+    case errorDetails(String, videoID: String?)
     /// Open a link, optionally prefilled.
     case openLink(URL?)
     /// Continue / start over for a partially watched video.
@@ -207,8 +207,8 @@ private struct AppSheetHost: ViewModifier {
             case .addToPlaylist(let video, let halfHeight):
                 PlaylistSelectorSheet(video: video)
                     .halfHeightDetents(halfHeight)
-            case .errorDetails(let message):
-                ErrorDetailsSheet(errorMessage: message)
+            case .errorDetails(let message, let videoID):
+                ErrorDetailsSheet(errorMessage: message, videoID: videoID)
             case .openLink(let url):
                 OpenLinkSheet(prefilledURL: url)
             case .queueAction(let video, let queueSource):
