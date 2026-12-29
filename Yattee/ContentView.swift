@@ -102,16 +102,7 @@ struct ContentView: View {
         .onChange(of: appEnvironment.navigationCoordinator.openSettingsWindowRequest) { _, _ in
             openWindow(id: "settings")
         }
-        .onChange(of: appEnvironment.navigationCoordinator.playerExpandTrigger) { _, _ in
-            if appEnvironment.settingsManager.macPlayerSeparateWindow {
-                presentExpandedPlayerWindow(appEnvironment: appEnvironment)
-            }
-        }
-        .onChange(of: appEnvironment.navigationCoordinator.isPlayerExpanded) { _, isExpanded in
-            if !isExpanded {
-                ExpandedPlayerWindowManager.shared.hide()
-            }
-        }
+        // NavigationCoordinator shows and hides the separate player window.
         .onChange(of: appEnvironment.settingsManager.macPlayerSeparateWindow) { _, separateWindow in
             guard appEnvironment.navigationCoordinator.isPlayerExpanded else { return }
 

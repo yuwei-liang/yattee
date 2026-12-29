@@ -116,6 +116,12 @@ struct ErrorDetailsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if let explanation = PlaybackErrorHint.explanation(for: errorMessage) {
+                        Text(explanation)
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
                     // Error message
                     Text(errorMessage)
                         .font(.body)
@@ -124,6 +130,11 @@ struct ErrorDetailsSheet: View {
                         .padding()
                         .background(.regularMaterial)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                    // A macOS sheet doesn't show primary toolbar actions.
+                    #if os(macOS)
+                    HStack { copyAndShareButtons }
+                    #endif
                 }
                 .padding()
             }
@@ -135,21 +146,9 @@ struct ErrorDetailsSheet: View {
                 #if !os(tvOS)
                 sheetCloseToolbarItem { dismiss() }
 
-                ToolbarItemGroup(placement: .primaryAction) {
-                    // Copy button
-                    Button {
-                        copyToClipboard()
-                    } label: {
-                        Label(String(localized: "player.error.copy"), systemImage: "doc.on.doc")
-                    }
-                    .accessibilityLabel(String(localized: "player.error.copy.accessibilityLabel"))
-
-                    // Share button (not available on tvOS)
-                    ShareLink(item: errorMessage) {
-                        Label(String(localized: "player.error.share"), systemImage: "square.and.arrow.up")
-                    }
-                    .accessibilityLabel(String(localized: "player.error.share.accessibilityLabel"))
-                }
+                #if os(iOS)
+                ToolbarItemGroup(placement: .primaryAction) { copyAndShareButtons }
+                #endif
                 #endif
             }
         }
@@ -160,6 +159,23 @@ struct ErrorDetailsSheet: View {
         .frame(minWidth: 450, minHeight: 300)
         #endif
     }
+
+    #if !os(tvOS)
+    @ViewBuilder
+    private var copyAndShareButtons: some View {
+        Button {
+            copyToClipboard()
+        } label: {
+            Label(String(localized: "player.error.copy"), systemImage: "doc.on.doc")
+        }
+        .accessibilityLabel(String(localized: "player.error.copy.accessibilityLabel"))
+
+        ShareLink(item: errorMessage) {
+            Label(String(localized: "player.error.share"), systemImage: "square.and.arrow.up")
+        }
+        .accessibilityLabel(String(localized: "player.error.share.accessibilityLabel"))
+    }
+    #endif
 
     private func copyToClipboard() {
         #if os(iOS)

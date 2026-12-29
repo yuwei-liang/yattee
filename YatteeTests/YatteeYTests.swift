@@ -377,3 +377,21 @@ struct YogaLengthTests {
         #expect(YogaLength.all.contains(Double(minutes * 60)))
     }
 }
+
+// MARK: - Playback Error Hint
+
+@Suite("Playback error hint")
+struct PlaybackErrorHintTests {
+
+    @Test("YouTube's bot check is explained, with either apostrophe", arguments: ["you're", "you\u{2019}re"])
+    func botCheck(word: String) {
+        let raw = "Video not found: yt-dlp failed: ERROR: [youtube] abc: Sign in to confirm \(word) not a bot. Use --cookies"
+        #expect(PlaybackErrorHint.explanation(for: raw)?.contains("暂时拦截") == true)
+    }
+
+    @Test("Other errors keep only their own message")
+    func otherErrors() {
+        #expect(PlaybackErrorHint.explanation(for: "Video unavailable") == nil)
+        #expect(PlaybackErrorHint.explanation(for: "Unknown error") == nil)
+    }
+}

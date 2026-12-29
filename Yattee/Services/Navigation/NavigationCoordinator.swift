@@ -54,6 +54,16 @@ final class NavigationCoordinator {
                 cornerLayoutFits = false
                 isWideScreenLayoutActive = false
             }
+            #if os(macOS)
+            // Here rather than in a view of the main window: with that window
+            // closed or minimized nothing would hide the player window.
+            if oldValue, !isPlayerExpanded {
+                Task { @MainActor [weak self] in
+                    guard self?.isPlayerExpanded == false else { return }
+                    ExpandedPlayerWindowManager.shared.hide()
+                }
+            }
+            #endif
         }
     }
 
@@ -320,6 +330,15 @@ final class NavigationCoordinator {
         }
         isPlayerExpanded = true
         playerExpandTrigger += 1
+        #if os(macOS)
+        // The inline overlay follows `isPlayerExpanded` in the main window.
+        if settingsManager?.macPlayerSeparateWindow == true {
+            Task { @MainActor [weak self] in
+                guard self?.isPlayerExpanded == true else { return }
+                ExpandedPlayerWindowManager.shared.show(with: .shared, animated: true)
+            }
+        }
+        #endif
         LoggingService.shared.debug("NavigationCoordinator: expandPlayer complete - isPlayerExpanded=\(isPlayerExpanded), trigger=\(playerExpandTrigger)", category: .player)
     }
 

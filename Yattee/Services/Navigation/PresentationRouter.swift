@@ -122,6 +122,11 @@ private struct AppSheetHost: ViewModifier {
     /// The toast scope of the window this host is in; nil inherits it.
     let toastScope: ToastScope?
 
+    /// Requests from the view that declares this host, which can't reach it
+    /// through its own environment. Unlike the global request they always land
+    /// here, whichever host is top-most.
+    @Binding var localRequest: AppSheet?
+
     @Environment(\.sheetToastLevel) private var parentToastLevel
     @State private var sheet: AppSheet?
 
@@ -149,6 +154,11 @@ private struct AppSheetHost: ViewModifier {
             }
             .onChange(of: pendingRequestID, initial: true) { _, _ in
                 takePendingRequest()
+            }
+            .onChange(of: localRequest?.id) { _, _ in
+                guard let request = localRequest else { return }
+                localRequest = nil
+                sheet = request
             }
     }
 
@@ -253,11 +263,19 @@ extension View {
     ///   Handoff) dismisses.
     /// - Parameter toastScope: the toast scope of the window the host is in;
     ///   nil for hosts inside sheets, which inherit it.
-    func appSheetHost(isTopLevel: Bool, dismissesOnExternalNavigation: Bool = false, toastScope: ToastScope? = nil) -> some View {
+    /// - Parameter localRequest: sheets requested by the view that declares the
+    ///   host; the host presents them and clears this.
+    func appSheetHost(
+        isTopLevel: Bool,
+        dismissesOnExternalNavigation: Bool = false,
+        toastScope: ToastScope? = nil,
+        localRequest: Binding<AppSheet?> = .constant(nil)
+    ) -> some View {
         modifier(AppSheetHost(
             isTopLevel: isTopLevel,
             dismissesOnExternalNavigation: dismissesOnExternalNavigation,
-            toastScope: toastScope
+            toastScope: toastScope,
+            localRequest: localRequest
         ))
     }
 

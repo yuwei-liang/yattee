@@ -16,6 +16,8 @@ struct ExpandedPlayerSheet: View {
 
     // MARK: - Sheet State
 
+    /// A sheet for this player's own host; see `presentSheet(_:)`.
+    @State var sheetRequest: AppSheet?
     @State var showingQualitySheet = false
     @State var showingDeleteDownloadAlert = false
     @State var isCommentsExpanded: Bool = false
@@ -168,11 +170,12 @@ struct ExpandedPlayerSheet: View {
 
     // MARK: - Shared Sheets
 
-    /// Presents through the player's sheet host. The host sits inside this
-    /// view's body, so this view's own environment can't reach it; the global
-    /// request does, because the player host takes requests while it is up.
+    /// Presents through this player's own sheet host. The host sits inside this
+    /// view's body, so this view's own environment can't reach it. Not the
+    /// global request: that goes to whichever host counts as top-most, which on
+    /// macOS can be a main window that is closed or minimized.
     func presentSheet(_ sheet: AppSheet) {
-        appEnvironment?.navigationCoordinator.presenter.present(sheet)
+        sheetRequest = sheet
     }
 
     func presentAddToPlaylist() {
@@ -493,7 +496,7 @@ struct ExpandedPlayerSheet: View {
         )
         // Shared sheets opened from the player, and global requests while it
         // is up, so they appear above the player window.
-        .appSheetHost(isTopLevel: appEnvironment?.navigationCoordinator.isPlayerExpanded == true, toastScope: .player)
+        .appSheetHost(isTopLevel: appEnvironment?.navigationCoordinator.isPlayerExpanded == true, toastScope: .player, localRequest: $sheetRequest)
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         // Corner layout with panels visible keeps the system status bar and
