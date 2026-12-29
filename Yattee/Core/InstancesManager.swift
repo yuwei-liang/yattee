@@ -321,9 +321,18 @@ final class InstancesManager {
         let session = URLSession(configuration: config)
         defer { session.finishTasksAndInvalidate() }
         let start = Date()
-        guard let (_, response) = try? await session.data(from: base.appendingPathComponent("health")),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let (data, response) = try? await session.data(from: base.appendingPathComponent("health")),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              isHealthAnswer(data) else { return nil }
         return Date().timeIntervalSince(start)
+    }
+
+    /// Whether this is a Yattee Server's `{"status": "ok"}`. The status code isn't enough:
+    /// a dev server on the same port answers every address with 200 and a web page, and being
+    /// close by it won as the fastest server (2026-12-29).
+    nonisolated static func isHealthAnswer(_ data: Data) -> Bool {
+        let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return answer?["status"] as? String == "ok"
     }
 
     /// Selects an enabled instance appropriate for the given video's content source.

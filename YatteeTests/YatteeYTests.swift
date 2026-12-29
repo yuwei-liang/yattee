@@ -396,6 +396,21 @@ struct PlaybackErrorHintTests {
     }
 }
 
+// MARK: - Server Health
+
+@Suite("Yattee Server health answer")
+struct ServerHealthAnswerTests {
+
+    @Test("Only a Yattee Server's own answer counts as healthy")
+    func healthAnswer() {
+        #expect(InstancesManager.isHealthAnswer(Data(#"{"status":"ok"}"#.utf8)))
+        #expect(!InstancesManager.isHealthAnswer(Data("<!DOCTYPE html> <html lang=\"en\">".utf8)))
+        #expect(!InstancesManager.isHealthAnswer(Data(#"{"status":"starting"}"#.utf8)))
+        #expect(!InstancesManager.isHealthAnswer(Data("[]".utf8)))
+        #expect(!InstancesManager.isHealthAnswer(Data()))
+    }
+}
+
 // MARK: - Request Failure Log
 
 /// Answers every request with a prepared page.
