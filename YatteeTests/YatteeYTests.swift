@@ -396,6 +396,21 @@ struct PlaybackErrorHintTests {
     }
 }
 
+// MARK: - Watch Progress Sync
+
+@Suite("Watch progress to iCloud during playback")
+struct WatchProgressCloudSaveTests {
+
+    @Test("At the start of a video, then every two minutes")
+    func due() {
+        let now = Date()
+        #expect(PlayerService.isCloudSaveDue(videoID: "a", last: nil, now: now))
+        #expect(PlayerService.isCloudSaveDue(videoID: "a", last: ("b", now), now: now))
+        #expect(!PlayerService.isCloudSaveDue(videoID: "a", last: ("a", now.addingTimeInterval(-60)), now: now))
+        #expect(PlayerService.isCloudSaveDue(videoID: "a", last: ("a", now.addingTimeInterval(-120)), now: now))
+    }
+}
+
 // MARK: - Server Health
 
 @Suite("Yattee Server health answer")

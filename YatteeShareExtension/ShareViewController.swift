@@ -279,7 +279,7 @@ private struct ShareCard: View {
             state = .done(count > 0 ? "已存到 从 YouTube 带来的（\(count) 个）" : "已存到 从 YouTube 带来的")
         } else {
             saveToInbox()
-            state = .done("已存，下次打开 Yattee Y 时同步")
+            state = .done("已存，下次打开 A玮TV 时同步")
         }
         try? await Task.sleep(for: .seconds(1.1))
         close()

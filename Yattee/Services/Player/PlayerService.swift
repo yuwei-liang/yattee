@@ -133,6 +133,8 @@ final class PlayerService {
     private let progressSaveInterval: TimeInterval = 5
     /// Last position written by the periodic progress save.
     private var lastSavedProgress: (videoID: String, seconds: TimeInterval)?
+    /// The last time a video's progress was queued for iCloud.
+    private var lastCloudProgress: (videoID: String, date: Date)?
 
     /// Now Playing service for Control Center/Lock Screen.
     private let nowPlayingService = NowPlayingService()
@@ -795,7 +797,7 @@ final class PlayerService {
         currentBackend?.pause()
         state.setPlaybackState(.paused)
         if shouldSaveProgress {
-            saveProgress()
+            saveProgress(syncNow: true)
         }
         nowPlayingService.updatePlaybackRate(isPlaying: false, currentTime: state.currentTime)
     }
@@ -3031,7 +3033,8 @@ final class PlayerService {
         }
     }
 
-    private func saveProgress() {
+    /// - Parameter syncNow: Also queue the position for iCloud, whether or not it is due.
+    private func saveProgress(syncNow: Bool = false) {
         PerfCounter.count("player.progressSave")
         guard settingsManager?.incognitoModeEnabled != true,
               settingsManager?.saveWatchHistory != false else { return }
@@ -3042,11 +3045,14 @@ final class PlayerService {
         // A paused player keeps the timer running; rewriting the same position
         // only adds database writes, including while the app is being suspended.
         let position = (videoID: video.id.videoID, seconds: state.currentTime)
-        guard lastSavedProgress?.videoID != position.videoID
+        guard syncNow || lastSavedProgress?.videoID != position.videoID
             || lastSavedProgress?.seconds != position.seconds else { return }
         lastSavedProgress = position
 
-        // Save locally only during playback - no iCloud sync overhead.
+        // Most saves during playback are local only; every couple of minutes, and
+        // on pause, the position also goes to iCloud. A Mac window can stay open
+        // on one video for days without ever closing it or entering the
+        // background, and its history never reached the other devices.
         // Live streams still get a history entry, but no resume position.
         #if os(iOS)
         // In the background (audio playback) the app can be suspended the
@@ -3063,11 +3069,22 @@ final class PlayerService {
             }
         }
         #endif
-        dataManager.updateWatchProgressLocal(for: video, seconds: state.currentTime, duration: state.duration, isLive: state.isLive)
-        watchHistorySyncService?.recordProgress(videoID: video.id.videoID)
+        if syncNow || Self.isCloudSaveDue(videoID: video.id.videoID, last: lastCloudProgress, now: Date()) {
+            saveProgressAndSync()
+        } else {
+            dataManager.updateWatchProgressLocal(for: video, seconds: state.currentTime, duration: state.duration, isLive: state.isLive)
+            watchHistorySyncService?.recordProgress(videoID: video.id.videoID)
+        }
 
         // Update Handoff activity with current playback time
         handoffManager?.updatePlaybackTime(state.currentTime)
+    }
+
+    /// Whether a playing video's position should go to iCloud with this save: at the
+    /// start of a video, then every two minutes.
+    nonisolated static func isCloudSaveDue(videoID: String, last: (videoID: String, date: Date)?, now: Date) -> Bool {
+        guard let last, last.videoID == videoID else { return true }
+        return now.timeIntervalSince(last.date) >= 120
     }
 
     /// Saves progress as 100% completed when video finishes naturally.
@@ -3106,7 +3123,8 @@ final class PlayerService {
         guard let video = state.currentVideo,
               state.currentTime > 0 else { return }
 
-        // Save and queue for iCloud sync (used when video closes/switches)
+        // Save and queue for iCloud sync
+        lastCloudProgress = (video.id.videoID, Date())
         dataManager.updateWatchProgress(for: video, seconds: state.currentTime, duration: state.duration, isLive: state.isLive)
         watchHistorySyncService?.recordProgress(videoID: video.id.videoID)
         NotificationCenter.default.post(name: .watchHistoryDidChange, object: nil)

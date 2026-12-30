@@ -159,6 +159,28 @@ final class YatteeYPlayerExtras {
 
 // MARK: - Control bar buttons (Mac)
 
+/// A "CC" box: the system's captions symbol is a speech bubble, too close to the comments one.
+struct YatteeYCaptionsIcon: View {
+    let isOn: Bool
+    let height: CGFloat
+
+    var body: some View {
+        let box = RoundedRectangle(cornerRadius: height * 0.24)
+        let text = Text(verbatim: "CC").font(.system(size: height * 0.62, weight: .bold))
+        Group {
+            if isOn {
+                box.fill(Color.accentColor)
+                    .overlay { text.blendMode(.destinationOut) }
+                    .compositingGroup()
+            } else {
+                box.strokeBorder(Color.primary, lineWidth: max(1, height * 0.1))
+                    .overlay { text.foregroundStyle(Color.primary) }
+            }
+        }
+        .frame(width: height * 1.4, height: height)
+    }
+}
+
 /// "CC" toggles subtitles; the small chevron opens the language list.
 struct YatteeYCaptionsButton: View {
     let size: CGFloat
@@ -170,9 +192,7 @@ struct YatteeYCaptionsButton: View {
             Button {
                 extras.toggleCaptions()
             } label: {
-                Image(systemName: isOn ? "captions.bubble.fill" : "captions.bubble")
-                    .font(.system(size: size * 0.48, weight: .medium))
-                    .foregroundStyle(isOn ? Color.accentColor : Color.primary)
+                YatteeYCaptionsIcon(isOn: isOn, height: size * 0.42)
                     .frame(width: size, height: size)
                     .contentShape(Rectangle())
             }
@@ -255,7 +275,7 @@ struct YatteeYPanelButtons: View {
             Button {
                 extras.toggleComments()
             } label: {
-                Image(systemName: extras.showsCommentsOverlay ? "text.bubble.fill" : "text.bubble")
+                Image(systemName: extras.showsCommentsOverlay ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right")
                     .font(.system(size: size * 0.46, weight: .medium))
                     .foregroundStyle(extras.showsCommentsOverlay ? Color.accentColor : Color.primary)
                     .frame(width: size, height: size)

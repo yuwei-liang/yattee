@@ -1,17 +1,31 @@
 {
   "fill": {
-    "automatic-gradient": "display-p3:0.12000,0.17000,0.26000,1.00000"
+    "linear-gradient": [
+      "srgb:0.09020,0.23137,0.20000,1.00000",
+      "srgb:0.04314,0.12941,0.11373,1.00000"
+    ],
+    "orientation": {
+      "start": { "x": 0.5, "y": 0 },
+      "stop": { "x": 0.5, "y": 1 }
+    }
   },
   "groups": [
     {
       "layers": [
         {
           "fill": {
-            "automatic-gradient": "display-p3:0.81000,0.93000,0.99000,1.00000"
+            "linear-gradient": [
+              "srgb:0.80000,0.96000,0.86000,1.00000",
+              "srgb:0.22000,0.66000,0.48000,1.00000"
+            ],
+            "orientation": {
+              "start": { "x": 0.15, "y": 0.15 },
+              "stop": { "x": 0.85, "y": 0.85 }
+            }
           },
           "hidden": false,
-          "image-name": "blackwhale.svg",
-          "name": "blackwhale",
+          "image-name": "jade.svg",
+          "name": "jade",
           "position": {
             "scale": 1.0,
             "translation-in-points": [
@@ -26,7 +40,7 @@
         "opacity": 0.5
       },
       "translucency": {
-        "enabled": true,
+        "enabled": false,
         "value": 0.5
       }
     }
